@@ -1,119 +1,62 @@
-# wizard
+# wizard branch notes
 
-Home-server branch of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer).
-This branch (`wizard`) is not meant to be merged upstream.
+Technical overview of the `wizard` branch of [AntoanBG3/psitransfer](https://github.com/AntoanBG3/psitransfer), a maintained fork of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer). The branch is designed to keep merging upstream `master` cleanly while shipping a Windows 98 interface, security hardening, performance improvements, and community-requested features.
 
-## What's different
+## Features and Fixes
 
-Mostly the look and speed; the API and Vue logic are upstream's, with two fixes and link
-names:
+### Core Additions
 
-- Download passwords outside ASCII (Cyrillic, Japanese, ...) work. Browsers can't put them
-  in the `x-download-pass` header, so the download page sends them base64-encoded (UTF-8)
-  in `x-download-pass-b64` and the server decodes that. Stored passwords and ASCII requests
-  are unchanged, so existing buckets keep working. Upstream issue #329; PR #333 encoded the
-  stored password too, which would lock out existing buckets.
-  Test: `tests/integration/unicode-download-password.test.js`.
-- Icons spin and flip again. The webpack config drops Vue components' `<style>` blocks
-  (upstream PR #315), so vue-awesome's icon CSS is restated in `styles.css`. PR #315 itself
-  isn't taken because it would also bring back the Bootstrap-era component styles.
-- Link names, for links that are said aloud. The upload page has an optional "Link name"
-  field: `snimki-more` gives `<host>/snimki-more` instead of 12 random hex characters. The
-  bucket id is the name without hyphens (`snimkimore`), and the download route redirects
-  any spelling that differs only in case, hyphens, underscores or spaces to it. A name can
-  be guessed, so the server takes a bucket id that is not random-shaped only with a
-  download password and a retention of one-time or up to a day, only as lowercase latin
-  letters and digits (not `admin`, `files`, `app`, `assets`), and lets further files join
-  it only with the same password, which is how a name already in use is refused. With a
-  name in the field the page disables the longer retentions and uses the longest allowed
-  one; the earlier choice is back when the name is removed. The page asks `<sid>.json` first to report a taken
-  name while it can still be changed. `?sid=` in the address fills the field. Upstream
-  accepts any `?sid=` with any retention and no password; here that is a 400.
-  Tests: `tests/integration/link-name.test.js`, `tests/unit/link-name*.test.js`.
+- **Admin bucket and file management** (upstream [#391](https://github.com/psi-4ward/psitransfer/pull/391)): Adds `DELETE /admin/:sid` and `DELETE /admin/:sid/:key`, open/copy share-link buttons, and per-file/per-bucket download counters persisted in metadata.
+- **Direct HTTP `PUT` upload API** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Streams `PUT /:filename` and `PUT /files/:filename` directly to storage with live byte-limit enforcement, `X-Retention`, `X-Bucket-Password`, `X-Comment`, `X-Sid`, `X-Lock`, `X-Upload-Pass`, `X-Invite-Token`, and JSON/plain-text output.
+- **Uploader self-delete links** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Issues a 24-byte random delete token on bucket creation (storing only its SHA-256 hash). `GET /delete/:sid/:token` renders a confirmation page so link previewers cannot trigger deletion; `POST` and `DELETE` execute removal.
+- **Upload invite links** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): `lib/invites.js` persists revocable invite tokens in `<uploadDir>/.invites.json` with expiration, use limits, and optional per-invite `maxFileSize`, `maxBucketSize`, and `retention` caps.
+- **Spoken-friendly link names**: The upload page includes an optional Link Name field (`snimki-more` resolves at `/snimki-more`). Canonical bucket IDs strip hyphens, underscores, spaces, and case. Because human-chosen names can be guessed, the server requires a download password, caps retention at `one-time` or `<= 86400` seconds, reserves system routes (`admin`, `files`, `app`, `assets`, `delete`, `invites`), and requires matching the existing bucket password to join a taken name.
+- **Unicode download passwords**: Non-ASCII passwords are sent UTF-8 base64-encoded in `x-download-pass-b64` so browser header restrictions never break decryption while keeping stored hashes backward-compatible.
+- **Preview and UI bug fixes** (upstream [#390](https://github.com/psi-4ward/psitransfer/pull/390), [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Restricts text previews to real text/XML/JSON MIME types (fixing Office OpenXML `.docx`/`.xlsx`/`.pptx` misdetection), serves safe sandboxed `image/svg+xml` previews, parses bucket IDs from `document.location.pathname` (fixing query parameters and trailing slashes), hides archive buttons on single-file buckets, prevents password-manager autofill on `#bucketPassword`, fixes `baseUrl`/`uploadAppPath` path joining, fixes `/admin` `NaN` size totals, disambiguates duplicate folder-drop filenames, displays configured size limits, adds a `beforeunload` guard during active uploads, and adds an upload cancel button.
+- **Native `fs.promises`** (upstream [#389](https://github.com/psi-4ward/psitransfer/pull/389)): Removes the deprecated `fs-promise` package.
 
-Speed (measured on wizard against the upstream build, see `tests/integration/wizard-perf.test.js`):
+### Security Hardening
 
-- Static files are served under `app/~<hash>/` and `assets/~<hash>/` (`lib/assetVersion.js`)
-  with a one-year `immutable` Cache-Control, so browsers and Cloudflare stop revalidating
-  them through the tunnel on every visit; a rebuild changes the hash. Upstream serves them
-  `max-age=0`, which Cloudflare does not cache at all.
-- The pages carry what their app would fetch first, as `PSITRANSFER_PRELOAD`: the
-  translations, and on the upload page the config (or just the fact that an upload password
-  is needed), on the download page the file list (or the fact that the bucket has a
-  password). The apps render without requesting `lang.json`, `config.json` or `<sid>.json`.
-  This replaces the `<link rel=preload as=fetch>` tags of the first speed pass, which
-  WebKit does not reuse for XHR (it fetched everything twice). At 80ms per request, medians
-  of five loads: upload page 386 -> 297ms first visit and 190 -> 118ms repeat in Chromium,
-  904 -> 298ms and 308 -> 124ms in WebKit; download page 288 -> 284ms / 192 -> 121ms in
-  Chromium, 391 -> 291ms / 200 -> 130ms in WebKit. The two fonts are still preloaded.
-- Static files are answered from memory with bodies compressed once at startup (brotli 11,
-  gzip 9) instead of on every request at brotli 4, and the bundles target browsers with
-  ES2020 instead of IE 11 (no regenerator-runtime; the QR encoder is a separate chunk that
-  loads when an upload has finished). The upload page's scripts and styles are 83.3KB ->
-  62.9KB on the wire, the download page's 54.7KB -> 45.2KB, and a file takes 0.15ms
-  instead of 1.2ms on the server.
-- The pages send their assets as a `Link` preload header as well. With Early Hints enabled
-  for the zone, Cloudflare answers a visit with them as a `103` before the page has come
-  back through the tunnel.
-- No brute-force delay or argon2 run for requests that carry no password: a protected
-  bucket shows its password prompt in ~3ms instead of ~530ms.
-- Zip downloads store photos, videos and archives instead of deflating them; tar.gz skips
-  compression when most of the bucket is such files, and uses 1MB zlib chunks
-  (zip 11 -> 290MB/s, tar.gz 11 -> 480MB/s, CPU for the test set 43s -> 2.6s).
-- Files of 1MB and more whose extension is not on that list are judged by their bytes
-  (`lib/compressible.js`): four 64KB samples are deflated at level 1, and the file is
-  stored when that saves less than a tenth. On wizard (from RAM) a 256MB incompressible
-  `.bin` took 25.6s as a zip and 6.8s as a tar.gz, now 0.65s and 0.5s. A sample is a few
-  milliseconds of CPU plus four reads, about 50ms on a cold hard disk; zip samples each
-  file just before sending it, tar.gz needs one answer up front and samples at most the 16
-  largest files, stopping as soon as the rest cannot change it.
-- tar.gz buckets that are compressed use gzip level 4 instead of 6: zlib by itself runs at
-  76 against 45MB/s on wizard for 4% more bytes. Whole downloads of a 256MB text file varied
-  too much between runs there (identical code: 3.4 to 8.3s) to put a number on the gain.
-- A view of a download page, or of the upload page by someone who has the upload password,
-  starts the storage disk if it was asleep (`lib/wakeStorage.js`: a small write and fsync
-  in the upload directory, at most once a minute), so the ~10s spin-up passes while the
-  visitor reads the page or picks files rather than during the first request that needs
-  the disk. Not measured, as it needs the disk asleep.
-- Upload chunks grow with the measured speed, from 5MB up to 50MB, so each takes ~20s
-  (5MB chunks ran at 10MB/s through Cloudflare, 50MB at 18MB/s). A proxy 413 on
-  a larger chunk lowers the ceiling for the rest of that file. Creation-time file
-  and bucket limits remain terminal. Completed uploads become shareable after
-  the server confirms the bucket lock. Retry repeats a failed lock without resending files.
-- A missing download password opens the prompt immediately. Supplied passwords
-  are verified one file at a time, stopping at the first mismatch.
+Tracked in upstream PRs [#381](https://github.com/psi-4ward/psitransfer/pull/381), [#385](https://github.com/psi-4ward/psitransfer/pull/385), [#386](https://github.com/psi-4ward/psitransfer/pull/386), [#387](https://github.com/psi-4ward/psitransfer/pull/387), and [#388](https://github.com/psi-4ward/psitransfer/pull/388):
 
-Tried and not kept, because they measured no gain: `stale-while-revalidate` on the upload
-page (browsers do not apply it to navigations); 1MB zlib chunks and other deflate levels for
-zip entries; changing the gzip level mid-stream by back-pressure (`zlib.params()` leaves the
-level unchanged in Node 26).
+- Argon2id bucket password hashing with bounded concurrent verifications (`PasswordBusyError` -> `429`) and per-IP failed-attempt rate limiting.
+- Strict `Upload-Length` validation, flat-archive safe basename enforcement, Tus metadata key allowlisting, password-hash stripping from `HEAD`/JSON responses, and `Object.create(null)` bucket maps to prevent prototype collisions.
+- Atomic one-time file claiming (`db.claim`/`db.release`) with non-consuming `HEAD` support and safe cleanup on aborted archive downloads.
+- Strict parsing for boolean, `false`-disabling, and `trustProxy` environment variables, plus `method-override` ordering ahead of auth/security checks.
 
-The look:
+## Performance Optimizations
 
-- `public/assets/styles.css` replaces the Bootstrap 3 build with a Win98 theme that
-  matches the home server's other pages. It maps the Bootstrap class names the Vue
-  templates use onto [98.css](https://github.com/jdan/98.css) (MIT, vendored in
-  `public/assets/98/`), so upstream template changes keep merging cleanly.
-- `public/pug/` wraps each page in one window (`partials/window.pug`) with a status bar
-  and a Help dialog (`partials/footer.pug`), which also carries the PsiTransfer credit.
-- `public/assets/icon.svg` is the page icon.
+Measured against the stock upstream build (see `tests/integration/wizard-perf.test.js`):
 
-## Image
+- **Versioned immutable assets** (`lib/assetVersion.js`): Serves static files under `app/~<hash>/` and `assets/~<hash>/` with `Cache-Control: public, max-age=31536000, immutable` so browsers and CDNs cache them across visits instead of revalidating on every request.
+- **Inlined initial page state (`PSITRANSFER_PRELOAD`)**: Upload and download HTML responses embed translations, configuration, or public bucket file lists directly, eliminating the initial XHR round-trips for `lang.json`, `config.json`, and `<sid>.json`. At 80 ms RTT (medians of 5 loads): upload page improved from 386 ms to 297 ms (first visit) and 190 ms to 118 ms (repeat) in Chromium, and 904 ms to 298 ms / 308 ms to 124 ms in WebKit.
+- **In-memory pre-compressed static files**: Static assets are compressed once at startup (Brotli 11, Gzip 9) instead of per request, and webpack targets ES2020 with lazy-loaded QR generation (reducing upload wire size from 83.3 KB to 62.9 KB and download from 54.7 KB to 45.2 KB).
+- **Early Hints**: Emits `Link` preload headers on HTML pages so reverse proxies and CDNs supporting HTTP `103` can push assets before the HTML arrives.
+- **Instant password prompts**: Skips brute-force delays and Argon2 hashing when no password header is sent (~3 ms vs ~530 ms to show the password prompt) and verifies multi-file buckets once per unique hash.
+- **Smart archive compression** (`lib/compressible.js`): ZIP downloads store known compressed media/archives and sample-tested incompressible files (`>= 1 MB`) without re-deflating; `.tar.gz` downloads drop to gzip level 0 when most bytes are incompressible and use gzip level 4 with 1 MB zlib chunks otherwise. On a 256 MB incompressible `.bin`, ZIP time dropped from 25.6 s to 0.65 s and `.tar.gz` from 6.8 s to 0.5 s.
+- **Adaptive Tus upload chunks**: Scales chunk sizes dynamically from 5 MB up to 50 MB based on measured throughput (~20 s per chunk), backing off automatically if an upstream proxy returns `413`.
+- **Storage disk wake-up** (`lib/wakeStorage.js`): Performs a small debounced write+fsync (at most once per minute) when upload or download pages are opened so sleeping HDDs spin up before the file transfer begins.
 
-`.github/workflows/wizard.yml` merges upstream `master` into this branch, runs the
-tests and pushes `ghcr.io/antoanbg3/psitransfer:wizard` (plus an immutable
-`<upstream sha>-<fork sha>` tag for rollbacks). It runs on every push, weekly on
-Monday and on demand. It pushes a clean merge back to this branch when it can; the
-Actions token cannot push upstream commits that touch `.github/workflows`, so then it
-builds the merge anyway and leaves a warning. If the merge conflicts the run fails.
-Either way, merge by hand:
+## Win98 Theme
 
-```sh
+- `public/assets/styles.css` maps the Bootstrap 3 classes used by upstream Vue components onto vendored [98.css](https://github.com/jdan/98.css) (`public/assets/98/`), preserving clean merges with upstream template updates.
+- `public/pug/` wraps each page in a single window (`partials/window.pug`) with a status bar and Help dialog (`partials/footer.pug`).
+- `vue-awesome` spin/flip keyframes are restated in `styles.css` because the webpack config strips component `<style>` blocks.
+
+## Docker Image and CI Workflow
+
+`.github/workflows/wizard.yml` runs on every push to `wizard`, weekly on Monday, and via `workflow_dispatch`:
+
+1. Fetches and merges `psi-4ward/psitransfer:master` into `wizard` (pushing clean merges back when permitted by `GITHUB_TOKEN`; merge conflicts fail the build for manual resolution).
+2. Runs the full backend test suite (`npm test`) and builds the frontend (`npm test && npm run build`) inside the multi-stage `Dockerfile`.
+3. Publishes `ghcr.io/antoanbg3/psitransfer:wizard` alongside an immutable rollback tag `ghcr.io/antoanbg3/psitransfer:<upstream-sha>-<fork-sha>`.
+
+To resolve an upstream merge conflict locally:
+
+```bash
 git fetch upstream && git merge upstream/master && git push
 ```
 
-Upstream's own workflows (CI, release) are disabled on this fork.
-
 ## License
 
-PsiTransfer is BSD-2-Clause (see `LICENSE`); 98.css is MIT (`public/assets/98/LICENSE`).
+PsiTransfer is licensed under BSD-2-Clause ([LICENSE](../LICENSE)). Vendored `98.css` is licensed under MIT ([public/assets/98/LICENSE](../public/assets/98/LICENSE)).

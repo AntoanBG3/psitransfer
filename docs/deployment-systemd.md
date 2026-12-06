@@ -1,43 +1,29 @@
-# Deployment as Systemd service 
+# Systemd Deployment
 
-You can also install PsiTransfer as (Linux) system service. Most distributions
-use Systemd as main init system. You should **not** run PsiTransfer with root privileges!
+To run PsiTransfer directly on Linux without Docker, install Node.js 24 or newer and run the server under a dedicated non-root system user.
 
-**Preparation**
+## Build and Install
 
 ```bash
-# Create a target folder for PsiTransfer
-mkdir -p /opt/psitransfer
-cd /opt/psitransfer
+sudo mkdir -p /opt/psitransfer /var/lib/psitransfer
+sudo useradd --system --home-dir /opt/psitransfer --shell /usr/sbin/nologin psitransfer
 
-# Download and extract a prebuild
-curl -sL https://github.com/psi-4ward/psitransfer/releases/download/1.1.0-beta/psitransfer-1.1.0-beta.tar.gz | tar xz --strip 1
+git clone https://github.com/AntoanBG3/psitransfer.git /tmp/psitransfer
+sudo cp -a /tmp/psitransfer/. /opt/psitransfer/
+rm -rf /tmp/psitransfer
 
-# Install dependencies
-npm install --production
-
-# Add a user psitransfer
-sudo useradd --system psitransfer
- 
-# Make psitransfer owner of /opt/psitransfer
-sudo chown -R psitransfer:psitransfer /opt/psitransfer 
+cd /opt/psitransfer/app && sudo npm ci && sudo npm run build
+cd /opt/psitransfer && sudo npm ci --omit=dev
+sudo chown -R psitransfer:psitransfer /opt/psitransfer /var/lib/psitransfer
 ```
 
-**Systemd unit file**
+## Unit File
 
-Grab the [psitransfer.service](https://github.com/psi-4ward/psitransfer/blob/master/docs/psitransfer.service)
-sample file, put it in `/etc/systemd/system/` and adjust to your needs.
+Copy [psitransfer.service](psitransfer.service) to `/etc/systemd/system/psitransfer.service`, configure `PSITRANSFER_UPLOAD_DIR=/var/lib/psitransfer` plus any password or retention environment variables (or a `config.production.js`), then enable and start the service:
 
 ```bash
-cd /etc/systemd/system
-sudo wget https://raw.githubusercontent.com/psi-4ward/psitransfer/master/docs/psitransfer.service
-
-# Start the service
-sudo systemctl start psitransfer
-
-# Show the status
+sudo cp /opt/psitransfer/docs/psitransfer.service /etc/systemd/system/psitransfer.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now psitransfer
 sudo systemctl status psitransfer
-
-# Enable autostart on boot
-sudo systemctl enable psitransfer
 ```

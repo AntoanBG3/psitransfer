@@ -1,90 +1,83 @@
 # Configuration
 
-First of all, I'll give an overview about the configuration options. See the 
-[config.js](https://github.com/psi-4ward/psitransfer/blob/master/config.js#L5) for 
-possible values. I do **not** recommend changing this file directly, better use one
-of the following options.
+Default values live in [config.js](../config.js). Override them with a `config.<NODE_ENV>.js` file or with `PSITRANSFER_`-prefixed environment variables rather than editing `config.js` directly.
 
-## Config file: NODE_ENV related
+## Precedence
 
-PsiTransfer searches for an config file with the name `config.<NODE_ENV>.js` in the
-root folder where `<NODE_ENV>` stands for the value of the environment parameter `NODE_ENV`.
-If you start PsiTransfer using `npm start` it's `production` so you can create a
-`config.production.js` with your settings. For example take a look at 
-[config.dev.js](https://github.com/psi-4ward/psitransfer/blob/master/config.dev.js).
-This file is used when starting the application with `npm run dev`.
+1. Defaults from `config.js`
+2. `config.<NODE_ENV>.js` (loaded when `NODE_ENV` is set and the file exists, such as `config.production.js` or [config.dev.js](../config.dev.js))
+3. `PSITRANSFER_*` environment variables (highest priority)
 
-You are completely free to introduce own configs like `config.custom.js` and start
-the app with `NODE_ENV=custom node app.js`.
+## Environment Variables
 
-## Environment variables
-
-Some Linux distributions have `/etc/default/<daemon>` or `/etc/sysconfig/<daemon>`
-files with environment configurations. Moreover, it's common to 
-configure the behaviour of Docker containers using environment parameters.
-
-PsiTransfer supports overwriting every config value by environment parameters prefixed
-with `PSITRANSFER_`.
+Convert any camelCase key in `config.js` to `UPPER_SNAKE_CASE` with a `PSITRANSFER_` prefix:
 
 ```bash
-export NODE_ENV=dev
-export PSITRANSFER_RETENTIONS='{"one-time":"one time","3600":"1 Hour"}'
+export NODE_ENV=production
 export PSITRANSFER_PORT=8080
+export PSITRANSFER_UPLOAD_PASS="replace-with-upload-password"
+export PSITRANSFER_ADMIN_PASS="replace-with-admin-password"
+export PSITRANSFER_RETENTIONS='{"one-time":"one time download","86400":"1 Day","604800":"1 Week"}'
+export PSITRANSFER_MAX_FILE_SIZE=2147483648
+export PSITRANSFER_MAX_BUCKET_SIZE=10737418240
 node app.js
 ```
 
-* The above example sets the `NODE_ENV` to `dev`.  
-  If `config.dev.js` exists, it is loaded and overwrites the corresponding values from `config.js`.
-* Then it will overwrite `retentions` and `port` with the values of the environment parameters.
+### Parsing Rules
 
-> Environment parameters always have the highest priority.
+- **Booleans** (`requireBucketPassword`, `disableQrCode`): Accepts `true`/`1` and `false`/`0` (case-insensitive).
+- **Disableable fields** (`adminPass`, `uploadPass`, `sslKeyFile`, `sslCertFile`, `accessLog`, `forceHttps`, `port`, `sslPort`): Setting the string `false` disables the feature.
+- **Reverse proxy (`trustProxy`)**: Accepts `true`, `false`, an integer hop count (e.g., `1`), or an IP/CIDR/subnet list (e.g., `loopback` or `10.0.0.2`). Configure this behind Nginx, Caddy, or a tunnel so logs and per-IP auth rate limiting use the real client address.
+- **JSON objects** (`retentions`, `fileUploadedWebhook`, `fileDownloadedWebhook`): Parsed via `JSON.parse`. Because the default webhook values are `null` (`typeof null === 'object'`), wrap webhook URLs in JSON quotes when passing them through environment variables:
 
-## SSL
+```bash
+PSITRANSFER_FILE_UPLOADED_WEBHOOK='"http://notify-service:8080/upload"'
+```
 
-It's recommended to use Nginx for SSL termination, see [nginx-ssl-example.conf](https://github.com/psi-4ward/psitransfer/blob/master/docs/nginx-ssl-example.conf).
+## Sub-Path Hosting
 
-For native SSL support provide `sslPort`, `sslKeyFile`, `sslCertFile` options. To generate
-a _snake oil_ certificate use `openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout cert.key -out cert.pem`.
+To serve PsiTransfer under a prefix (for example `/share/`) or move the upload page to a sub-path (for example `/share/upload/`), set `PSITRANSFER_BASE_URL` and optionally `PSITRANSFER_UPLOAD_APP_PATH`. When `uploadAppPath` does not already begin with `baseUrl`, PsiTransfer joins them automatically without duplicating the prefix.
 
-To disable HTTP set the `port` config value to `false`.
+## TLS / Reverse Proxy
 
-## WebHooks
+Terminating TLS at a reverse proxy such as Nginx is recommended; see [nginx-ssl-example.conf](nginx-ssl-example.conf). Ensure the proxy forwards Tus headers (`Tus-Resumable`, `Upload-Length`, `Upload-Offset`, `Upload-Metadata`) and allows large request bodies (`client_max_body_size 0;` in Nginx) for chunked uploads and `PUT` streams.
 
-For the sake of integrating PsiTransfer with other systems, PsiTransfer can notify a webhook with a POST request on the following events:
+For built-in Node TLS instead, set `sslPort`, `sslKeyFile`, and `sslCertFile`, and optionally set `port` to `false` to disable plain HTTP.
 
-### fileUploaded
+## Webhooks
 
-On completion of a file upload, if `fileUploadedWebhook` is set in `config.<NODE_ENV>.js`, PsiTransfer will make a POST request to that url.
+Configure `fileUploadedWebhook` or `fileDownloadedWebhook` to send an HTTP `POST` with a JSON payload on upload completion or download.
 
-At the time of writing, the POST body will contain a data structure resembling this (serialized as json):
+### `fileUploadedWebhook`
+
+Fired once per completed file (multiple files in the same bucket share `metadata.sid` and have distinct `metadata.key` values):
+
 ```json
 {
   "metadata": {
     "sid": "6055ab792b6c",
-    "retention": 3600,
-    "password": "file password is in plaintext here",
-    "name": "test.png",
-    "comment": "User individual file comment goes here",
-    "type": "image/png",
+    "retention": "3600",
+    "password": "$argon2id$v=19$...",
+    "name": "report.pdf",
+    "comment": "Quarterly summary",
+    "type": "application/pdf",
     "key": "135a3814-df46-4e23-b061-03bdda13425c",
-    "createdAt": 1589276618052
+    "createdAt": "1733500000000"
   },
-  "date": 1589276619385
+  "date": 1733500001234
 }
 ```
 
-* Note: this event will fire many times if a user uploads multiple files in a single session (`sid`), as each individual file is uploaded separately. You'll notice that the `sid` will remain the same, but the `key` will change for each file. 
-  * For file sync purposes (e.g. syncing client uploads to another service or long-term storage), you can reassemble a file fetch url with `https://<PSITRANSFER_HOST>/${sid}++${key}`
+Bucket passwords are stored and emitted as Argon2id hashes rather than plaintext.
 
-### fileDownloaded
+### `fileDownloadedWebhook`
 
-When a user attempts to download a file, if `fileDownloadedWebhook` is set in `config.<NODE_ENV>.js`, PsiTransfer will make a POST request to that url.
+Fired after a completed file download:
 
-At the time of writing, the POST body will contain a data structure resembling this (serialized as json):
 ```json
 {
-   "sid": "6055ab792b6c",
-   "name": "test.png",
-   "date": 1589276619415
+  "sid": "6055ab792b6c",
+  "name": "report.pdf",
+  "date": 1733500099415
 }
 ```

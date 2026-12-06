@@ -1,14 +1,20 @@
-# Layout customization
+# Layout Customization
 
-It is easy to customize the look of PsiTransfer. Almost all functional components are encapsulated
-in the upload- and download-app and they only need a root element where they can be mounted.
-This elements must have the attribute `id="upload"` and `id="download"`, respectively.
+The frontend is split into three Vue bundles mounted into Pug templates under `public/pug/`:
 
-PsiTransfer uses [Bootstrap 3](http://getbootstrap.com/) as CSS-Framework and custom styles can
-be found in [public/assets/styles.css](https://github.com/psi-4ward/psitransfer/blob/master/public/assets/styles.css).
+- `public/pug/upload.pug` (mounts on `#upload`)
+- `public/pug/download.pug` (mounts on `#download`)
+- `public/pug/admin.pug` (mounts on `#admin`)
+- `public/pug/error.pug` (server-rendered error page)
 
-If you want to give PsiTransfer your own custom look and feel just edit the files in `public/html` and/or
-the `styles.css`. If you need to deliver assets like a custom logo put it into the `assets` folder.
+Shared chrome lives in `public/pug/partials/`:
 
-But consider: You have to adopt further changes on PsiTransfer updates. This sould not happen very often.
+- `partials/window.pug` — Windows 98 frame and status bar wrapper
+- `partials/footer.pug` — Help dialog and attribution
+- `partials/head_custom.pug` — Hook for injecting custom stylesheets or meta tags
 
+## Styling
+
+This fork replaces Bootstrap 3 with a Windows 98 theme built on vendored [98.css](https://github.com/jdan/98.css) (`public/assets/98/`). [public/assets/styles.css](../public/assets/styles.css) maps the Bootstrap class names used inside the Vue templates onto `98.css` primitives, so customizing colors, typography, or layout requires editing `public/assets/styles.css` or `public/pug/partials/head_custom.pug` without touching the compiled Vue bundles.
+
+In Docker deployments, bind-mount individual overrides over `/app/public/pug/partials/head_custom.pug` or `/app/public/assets/icon.svg` as needed. Because static assets are hashed and pre-compressed in memory at startup (`lib/assetVersion.js`), restart the container after changing static files so the new hash and compressed buffers take effect.

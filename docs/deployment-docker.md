@@ -1,29 +1,64 @@
-# Deployment using Docker
+# Docker Deployment
 
-Using Docker is the most easy and recommended way to run PsiTransfer. There is an 
-[official Container](https://hub.docker.com/r/psitrax/psitransfer/) which is 
-updated whenever a GitHub push occurs.
+Prebuilt `linux/amd64` images are published to GitHub Container Registry from the `wizard` branch:
 
-```bash
-docker run -d -v $PWD/data:/data -p 3000:3000 psitrax/psitransfer
-```
-The above command starts the PsiTransfer Docker container and 
- * `-d` puts the process into background (daemon mode)
- * `-v` mounts the data volume into the container
- * `-p` forwards the traffic from port 3000 into the container
+- `ghcr.io/antoanbg3/psitransfer:wizard` — latest tested build (updated on every push and weekly on Monday)
+- `ghcr.io/antoanbg3/psitransfer:<upstream-sha>-<fork-sha>` — immutable tag for pinning or rollbacks
 
-**Protipp**: There are several [container tags](https://hub.docker.com/r/psitrax/psitransfer/tags/)
-if you want to use a specific version. E.g. `1` is always the latest stable `1.x.x` and `1.1`
-correlates with `1.1.x`.
+## Volume Permissions
 
-If you want to customize some PsiTransfer configurations use environment parameters
-by adding `-e` flags to the `docker run` command.
+The container runs as the unprivileged `node` user (UID `1000`, GID `1000`) and stores uploaded files, bucket metadata, and `.invites.json` under `/data`. Ensure the host mount is owned by `1000:1000`:
 
 ```bash
-docker run -v $PWD/data:/data -p 3000:8080 \
-  -e PSITRANSFER_PORT=8080 \
-  -e PSITRANSFER_DEFAULT_RETENTION=3600 \
-  psitrax/psitransfer
+mkdir -p data
+sudo chown -R 1000:1000 data
 ```
 
-**Protipp**: By adding `--restart always` Docker will autostart the container after reboots.  
+## Hardened Docker Compose
+
+The image runs cleanly with a read-only root filesystem, dropped Linux capabilities, and `no-new-privileges`:
+
+```yaml
+services:
+  psitransfer:
+    image: ghcr.io/antoanbg3/psitransfer:wizard
+    container_name: psitransfer
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    environment:
+      TZ: UTC
+      PSITRANSFER_UPLOAD_PASS: ${UPLOAD_PASS}
+      PSITRANSFER_ADMIN_PASS: ${ADMIN_PASS}
+      PSITRANSFER_TRUST_PROXY: "1"
+      PSITRANSFER_DEFAULT_RETENTION: "604800"
+      PSITRANSFER_MAX_AGE: "34560000"
+    volumes:
+      - ./data:/data
+    ports:
+      - "3000:3000"
+    healthcheck:
+      # robots.txt is served from memory/image and does not wake sleeping disks
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/robots.txt"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+```
+
+## Updating and Rolling Back
+
+Update to the latest `wizard` build:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+To roll back, replace `:wizard` with an earlier `<upstream-sha>-<fork-sha>` image tag from the [GitHub Packages list](https://github.com/AntoanBG3/psitransfer/pkgs/container/psitransfer) and re-run `docker compose pull && docker compose up -d`.
