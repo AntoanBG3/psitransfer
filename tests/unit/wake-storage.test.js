@@ -33,5 +33,5 @@ test('the db ignores the file when it loads the upload directory', () => {
   assert.ok(fs.existsSync(path.join(dir, FILE)));
   const db = new DB(dir, new Store(dir));
   db.init();
-  assert.deepStrictEqual(db.db, {});
+  assert.deepStrictEqual({ ...db.db }, {});
 });

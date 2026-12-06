@@ -1,7 +1,7 @@
 // wizard: link names, a bucket id chosen so the link can be said aloud. The server has the
 // same rules in lib/utils.js; tests/unit/link-name-page.test.js checks that they agree.
 
-const RESERVED = ['admin', 'files', 'app', 'assets'];
+const RESERVED = ['admin', 'files', 'app', 'assets', 'config', 'lang'];
 
 // What the name field holds while typing: lowercase latin letters, digits and single hyphens
 export function cleanLinkName(input) {
