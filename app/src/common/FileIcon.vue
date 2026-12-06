@@ -18,6 +18,12 @@
   export default {
     props: ['file'],
 
+    data() {
+      return {
+        blobUrl: null,
+      };
+    },
+
     computed: {
       iconClass() {
         const type = this.file.type || this.file.metadata && this.file.metadata.type;
@@ -34,10 +40,31 @@
         if(!URL && !webkitURL) return false;
         return this.file instanceof File && this.file.type.startsWith('image');
       },
-      blobUrl() {
-        if(!this.isImageBlob) return;
-        return (URL || webkitURL).createObjectURL(this.file);
-      }
-    }
+    },
+
+    watch: {
+      file: {
+        immediate: true,
+        handler() {
+          this.revokeBlobUrl();
+          if (this.isImageBlob) {
+            this.blobUrl = (URL || webkitURL).createObjectURL(this.file);
+          }
+        },
+      },
+    },
+
+    beforeDestroy() {
+      this.revokeBlobUrl();
+    },
+
+    methods: {
+      revokeBlobUrl() {
+        if (this.blobUrl) {
+          (URL || webkitURL).revokeObjectURL(this.blobUrl);
+          this.blobUrl = null;
+        }
+      },
+    },
   };
 </script>

@@ -18,133 +18,164 @@
         icon.fa-fw(name="sign-in-alt")
         |  login
 
-    div(v-if="loggedIn")
-      table.table.table-hover
-        thead
-          tr
-            th SID
-            th Created
-            th Downloaded
-            th.text-right Downloads
-            th Expire
-            th.text-right Size
-            th.text-right Actions
-        template(v-for="(bucket, sid) in db")
-          tbody(:class="{expanded: expand===sid}")
-            tr.bucket(@click="expandView(sid)")
-              td
-                | {{ sid }}
-                icon.pull-right(name="key", v-if="sum[sid].password", title="Password protected")
-              td {{ sum[sid].created | date }}
-              td
-                template(v-if="sum[sid].lastDownload") {{ sum[sid].lastDownload | date}}
-                template(v-else="") -
-              td.text-right {{ sum[sid].downloads }}
-              td
-                template(v-if="typeof sum[sid].firstExpire === 'number'") {{ sum[sid].firstExpire | date }}
-                template(v-else)  {{ sum[sid].firstExpire }}
-              td.text-right {{ humanFileSize(sum[sid].size) }}
-              td.text-right(@click.stop)
-                span.btn-group
-                  a.btn.btn-xs.btn-default(
-                    href="#",
-                    @click.prevent="copyText(bucketUrl(sid), sid)",
-                    :title="copiedKey === sid ? 'Copied!' : 'Copy download link'"
-                  )
-                    icon(:name="copiedKey === sid ? 'check' : 'copy'")
-                  a.btn.btn-xs.btn-default(
-                    :href="bucketUrl(sid)",
-                    target="_blank",
-                    rel="noopener",
-                    title="Open download page"
-                  )
-                    icon(name="external-link-alt")
-                  a.btn.btn-xs.btn-danger(
-                    href="#",
-                    @click.prevent="deleteBucket(sid)",
-                    title="Delete bucket"
-                  )
-                    icon(name="trash-alt")
-          tbody.expanded(v-if="expand === sid")
-            template(v-for="file in bucket")
-              tr.file
-                td {{ file.metadata.name }}
-                td {{+file.metadata.createdAt | date}}
+    div.admin-content(v-if="loggedIn")
+      .table-scroll
+        table.table.table-hover.admin-buckets
+          colgroup
+            col.col-sid
+            col.col-date
+            col.col-date
+            col.col-num
+            col.col-date
+            col.col-size
+            col.col-actions
+          thead
+            tr
+              th SID
+              th Created
+              th Downloaded
+              th.text-right Downloads
+              th Expire
+              th.text-right Size
+              th.text-right Actions
+          tbody(v-if="Object.keys(db).length === 0")
+            tr.empty-row
+              td.text-muted(colspan="7") No active transfers.
+          template(v-for="(bucket, sid) in db")
+            tbody(:class="{expanded: expand===sid}")
+              tr.bucket(
+                tabindex="0",
+                role="button",
+                :aria-expanded="String(expand === sid)",
+                @click="expandView(sid)",
+                @keydown.enter.prevent="expandView(sid)",
+                @keydown.space.prevent="expandView(sid)"
+              )
+                td.col-name
+                  span.bucket-cell
+                    span.bucket-toggle(aria-hidden="true") {{ expand === sid ? '▾' : '▸' }}
+                    span.bucket-name(:title="sid") {{ sid }}
+                    icon.bucket-key(name="key", v-if="sum[sid].password", title="Password protected")
+                td {{ sum[sid].created | date }}
                 td
-                  template(v-if="file.metadata.lastDownload") {{ +file.metadata.lastDownload | date}}
+                  template(v-if="sum[sid].lastDownload") {{ sum[sid].lastDownload | date}}
                   template(v-else="") -
-                td.text-right {{ +file.metadata.downloadCount || 0 }}
+                td.text-right {{ sum[sid].downloads }}
                 td
-                  template(v-if="typeof file.expireDate === 'number'") {{ file.expireDate | date }}
-                  template(v-else) {{ file.expireDate }}
-                td.text-right {{ humanFileSize(file.size) }}
-                td.text-right
-                  span.btn-group(v-if="file.key")
+                  template(v-if="typeof sum[sid].firstExpire === 'number'") {{ sum[sid].firstExpire | date }}
+                  template(v-else)  {{ sum[sid].firstExpire }}
+                td.text-right {{ humanFileSize(sum[sid].size) }}
+                td.text-right(@click.stop, @keydown.stop)
+                  span.btn-group
                     a.btn.btn-xs.btn-default(
-                      :href="fileUrl(sid, file.key)",
-                      title="Download file"
+                      href="#",
+                      @click.prevent="copyText(bucketUrl(sid), sid)",
+                      :title="copiedKey === sid ? 'Copied!' : 'Copy download link'"
                     )
-                      icon(name="download")
+                      icon(:name="copiedKey === sid ? 'check' : 'copy'")
+                    a.btn.btn-xs.btn-default(
+                      :href="bucketUrl(sid)",
+                      target="_blank",
+                      rel="noopener",
+                      title="Open download page"
+                    )
+                      icon(name="external-link-alt")
                     a.btn.btn-xs.btn-danger(
                       href="#",
-                      @click.prevent="deleteFile(sid, file.key, file.metadata.name)",
-                      title="Delete file"
+                      @click.prevent="deleteBucket(sid)",
+                      title="Delete bucket"
                     )
                       icon(name="trash-alt")
-        tfoot
-          tr
-            td(colspan="4")
-            td.text-right(colspan="3") Sum: {{ humanFileSize(sizeSum) }}
+            tbody.expanded(v-if="expand === sid")
+              template(v-for="file in bucket")
+                tr.file
+                  td.file-name(:title="file.metadata.name") {{ file.metadata.name }}
+                  td {{+file.metadata.createdAt | date}}
+                  td
+                    template(v-if="file.metadata.lastDownload") {{ +file.metadata.lastDownload | date}}
+                    template(v-else="") -
+                  td.text-right {{ +file.metadata.downloadCount || 0 }}
+                  td
+                    template(v-if="typeof file.expireDate === 'number'") {{ file.expireDate | date }}
+                    template(v-else) {{ file.expireDate }}
+                  td.text-right {{ humanFileSize(file.size) }}
+                  td.text-right
+                    span.btn-group(v-if="file.key")
+                      a.btn.btn-xs.btn-default(
+                        :href="fileUrl(sid, file.key)",
+                        title="Download file"
+                      )
+                        icon(name="download")
+                      a.btn.btn-xs.btn-danger(
+                        href="#",
+                        @click.prevent="deleteFile(sid, file.key, file.metadata.name)",
+                        title="Delete file"
+                      )
+                        icon(name="trash-alt")
+          tfoot
+            tr
+              td(colspan="4")
+              td.text-right(colspan="3") Sum: {{ humanFileSize(sizeSum) }}
 
-      .panel.panel-default(style="margin-top: 20px")
+      .panel.panel-default
         .panel-heading
           strong
             icon.fa-fw(name="link")
             |  Upload Invites
         .panel-body
-          form.form-inline(@submit.prevent="createInvite", style="margin-bottom: 12px")
-            .form-group(style="margin-right: 8px")
-              input.form-control.input-sm(type="text", v-model="newInvite.label", placeholder="Label (optional)")
-            .form-group(style="margin-right: 8px")
-              select.form-control.input-sm(v-model.number="newInvite.expiresIn")
+          form.form-inline(@submit.prevent="createInvite")
+            .form-group.invite-label
+              label(for="inviteLabel") Label
+              input#inviteLabel.form-control.input-sm(type="text", v-model="newInvite.label", placeholder="Optional")
+            .form-group.invite-expires
+              label(for="inviteExpires") Expires
+              select#inviteExpires.form-control.input-sm(v-model.number="newInvite.expiresIn")
                 option(:value="3600") 1 Hour
                 option(:value="86400") 1 Day
                 option(:value="604800") 1 Week
                 option(:value="2592000") 30 Days
-            .form-group(style="margin-right: 8px")
-              input.form-control.input-sm(type="number", min="1", max="100", v-model.number="newInvite.maxUses", style="width: 80px", title="Max uses")
+            .form-group.invite-uses
+              label(for="inviteMaxUses") Max uses
+              input#inviteMaxUses.form-control.input-sm(type="number", min="1", max="100", v-model.number="newInvite.maxUses")
             button.btn.btn-sm.btn-primary(type="submit")
               icon.fa-fw(name="plus")
               |  Create invite
-          table.table.table-condensed(v-if="invites.length")
-            thead
-              tr
-                th Label
-                th Uses
-                th Expires
-                th Link
-                th.text-right Actions
-            tbody
-              tr(v-for="inv in invites", :key="inv.token")
-                td {{ inv.label || '-' }}
-                td {{ inv.uses }} / {{ inv.maxUses }}
-                td {{ inv.expiresAt | date }}
-                td
-                  code {{ inviteFullUrl(inv) }}
-                td.text-right
-                  span.btn-group
-                    a.btn.btn-xs.btn-default(
-                      href="#",
-                      @click.prevent="copyText(inviteFullUrl(inv), inv.token)",
-                      :title="copiedKey === inv.token ? 'Copied!' : 'Copy invite link'"
-                    )
-                      icon(:name="copiedKey === inv.token ? 'check' : 'copy'")
-                    a.btn.btn-xs.btn-danger(
-                      href="#",
-                      @click.prevent="revokeInvite(inv.token)",
-                      title="Revoke invite"
-                    )
-                      icon(name="trash-alt")
+          .table-scroll(v-if="invites.length")
+            table.table.table-condensed.admin-invites
+              colgroup
+                col.col-invite-label
+                col.col-invite-uses
+                col.col-date
+                col.col-invite-link
+                col.col-invite-actions
+              thead
+                tr
+                  th Label
+                  th Uses
+                  th Expires
+                  th Link
+                  th.text-right Actions
+              tbody
+                tr(v-for="inv in invites", :key="inv.token")
+                  td.col-truncate(:title="inv.label || ''") {{ inv.label || '-' }}
+                  td {{ inv.uses }} / {{ inv.maxUses }}
+                  td {{ inv.expiresAt | date }}
+                  td.invite-url(:title="inviteFullUrl(inv)")
+                    code {{ inviteFullUrl(inv) }}
+                  td.text-right
+                    span.btn-group
+                      a.btn.btn-xs.btn-default(
+                        href="#",
+                        @click.prevent="copyText(inviteFullUrl(inv), inv.token)",
+                        :title="copiedKey === inv.token ? 'Copied!' : 'Copy invite link'"
+                      )
+                        icon(:name="copiedKey === inv.token ? 'check' : 'copy'")
+                      a.btn.btn-xs.btn-danger(
+                        href="#",
+                        @click.prevent="revokeInvite(inv.token)",
+                        title="Revoke invite"
+                      )
+                        icon(name="trash-alt")
           p.text-muted(v-else) No active upload invites.
 
 </template>
@@ -250,6 +281,9 @@
             else this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
           }
         };
+        xhr.onerror = () => {
+          this.error = 'Network error: failed to reach server.';
+        };
         xhr.send();
       },
 
@@ -260,10 +294,14 @@
         xhr.setRequestHeader('x-passwd', this.password);
         xhr.onload = () => {
           if (xhr.status === 204 || xhr.status === 404) {
+            if (this.expand === sid) this.expand = false;
             this.login();
           } else {
             this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
           }
+        };
+        xhr.onerror = () => {
+          this.error = 'Network error: failed to delete bucket.';
         };
         xhr.send();
       },
@@ -280,6 +318,9 @@
             this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
           }
         };
+        xhr.onerror = () => {
+          this.error = 'Network error: failed to delete file.';
+        };
         xhr.send();
       },
 
@@ -291,8 +332,15 @@
           if (xhr.status === 200) {
             try {
               this.invites = JSON.parse(xhr.responseText);
-            } catch (e) {}
+            } catch (e) {
+              this.error = e.toString();
+            }
+          } else if (xhr.status !== 404) {
+            this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
           }
+        };
+        xhr.onerror = () => {
+          this.error = 'Network error: failed to load invites.';
         };
         xhr.send();
       },
@@ -305,10 +353,14 @@
         xhr.onload = () => {
           if (xhr.status === 201) {
             this.newInvite.label = '';
+            this.error = '';
             this.fetchInvites();
           } else {
             this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
           }
+        };
+        xhr.onerror = () => {
+          this.error = 'Network error: failed to create invite.';
         };
         xhr.send(JSON.stringify(this.newInvite));
       },
@@ -319,10 +371,14 @@
         xhr.setRequestHeader('x-passwd', this.password);
         xhr.onload = () => {
           if (xhr.status === 204 || xhr.status === 404) {
+            this.error = '';
             this.fetchInvites();
           } else {
             this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
           }
+        };
+        xhr.onerror = () => {
+          this.error = 'Network error: failed to revoke invite.';
         };
         xhr.send();
       },
@@ -331,6 +387,7 @@
         this.sizeSum = 0;
         this.sum = {};
         Object.keys(this.db).forEach(sid => {
+          const files = this.db[sid] || [];
           const bucketSum = {
             firstExpire: Number.MAX_SAFE_INTEGER,
             lastDownload: 0,
@@ -339,7 +396,7 @@
             password: false,
             size: 0
           };
-          this.db[sid].forEach(file => {
+          files.forEach(file => {
             bucketSum.size += Number(file.size) || 0;
             bucketSum.downloads += (+file.metadata.downloadCount || 0);
             if(file.metadata._password) {
@@ -360,6 +417,8 @@
               if(bucketSum.firstExpire > file.expireDate) bucketSum.firstExpire = file.expireDate;
             }
           });
+          if (bucketSum.created === Number.MAX_SAFE_INTEGER) bucketSum.created = '';
+          if (bucketSum.firstExpire === Number.MAX_SAFE_INTEGER) bucketSum.firstExpire = '-';
           this.sizeSum += bucketSum.size;
           this.$set(this.sum, sid, bucketSum);
         });
@@ -382,18 +441,3 @@
 
   }
 </script>
-
-<style>
-  .bucket {
-    cursor: pointer;
-  }
-  .expanded {
-    background: #fafafa;
-  }
-  .expanded .bucket td {
-    font-weight: bold;
-  }
-  tfoot {
-    font-weight: bold;
-  }
-</style>

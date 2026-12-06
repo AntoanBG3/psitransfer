@@ -12,7 +12,7 @@ const preload = window.PSITRANSFER_PRELOAD || {};
 new Vue({
   el: '#upload',
   data: {
-    baseURI: document.head.getElementsByTagName('base')[0].href.replace(/\/$/),
+    baseURI: document.head.getElementsByTagName('base')[0].href.replace(/\/$/, ''),
     configFetched: false,
     lang: preload.lang || {},
   },

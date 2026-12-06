@@ -15,6 +15,7 @@ export default {
     uploadPassRequired: false,
     uploadPass: null,
     inviteToken: readInviteParam(),
+    inviteInvalid: false,
   },
 
   mutations: {
@@ -51,7 +52,7 @@ export default {
           if(xhr.status === 200) {
             try {
               const conf = JSON.parse(xhr.responseText);
-              commit('SET', conf);
+              commit('SET', { ...conf, inviteInvalid: false });
               commit('upload/RETENTION', conf.defaultRetention, {root:true});
             }
             catch(e) {
@@ -59,14 +60,25 @@ export default {
             }
           }
           else if (xhr.status === 401 || xhr.status === 403) {
-            commit('SET', {uploadPassRequired: true, uploadPass: null, inviteToken: null});
+            const hadInvite = !!state.inviteToken;
+            commit('SET', {
+              uploadPassRequired: true,
+              uploadPass: null,
+              inviteToken: null,
+              inviteInvalid: hadInvite,
+            });
             const e = new Error('Password required');
             e.code = "PWDREQ";
             reject(e);
+            return;
           }
           else {
             commit('ERROR', `Config load error: ${xhr.status} ${xhr.statusText}`, {root: true});
           }
+          resolve();
+        };
+        xhr.onerror = () => {
+          commit('ERROR', 'Config load error: network failure', {root: true});
           resolve();
         };
         xhr.send();

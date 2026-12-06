@@ -11,7 +11,13 @@ Copies a string into the clipboard
 -->
 
 <template lang="pug">
-  span(@click.stop='copy()', style='cursor: pointer')
+  span(
+    role="button",
+    @click.stop="copy()",
+    @keydown.enter.prevent.stop="copy()",
+    @keydown.space.prevent.stop="copy()",
+    style="cursor: pointer"
+  )
     slot(:state='state')
       icon.fa-fw(name="copy", v-if="state==='pristine'")
       icon.fa-fw(name="check", v-if="state==='copied'")
@@ -35,14 +41,28 @@ Copies a string into the clipboard
     },
     data() {
       return {
-        state: 'pristine' // copied, error
+        state: 'pristine', // copied, error
+        resetTimer: null,
       };
     },
+    beforeDestroy() {
+      if (this.resetTimer) clearTimeout(this.resetTimer);
+    },
     methods: {
-      copy() {
+      setState(next) {
+        this.state = next;
+        this.$emit('change', this.state);
+        if (this.resetTimer) clearTimeout(this.resetTimer);
+        this.resetTimer = setTimeout(() => {
+          this.state = 'pristine';
+          this.resetTimer = null;
+        }, 1500);
+      },
+      fallbackCopy() {
         let el = document.createElement('textarea');
         Object.assign(el.style, {
-          position: 'absolute',
+          position: 'fixed',
+          opacity: '0',
           left: '-200%'
         });
         el.value = this.value;
@@ -58,8 +78,16 @@ Copies a string into the clipboard
           console.error(e);
         }
         document.body.removeChild(el);
-        this.state = success ? 'copied' : 'error';
-        this.$emit('change', this.state);
+        this.setState(success ? 'copied' : 'error');
+      },
+      copy() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(this.value)
+            .then(() => this.setState('copied'))
+            .catch(() => this.fallbackCopy());
+          return;
+        }
+        this.fallbackCopy();
       }
     }
   };

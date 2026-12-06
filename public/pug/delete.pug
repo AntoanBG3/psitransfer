@@ -1,0 +1,21 @@
+doctype html
+html(lang='en')
+  head
+    include partials/head
+    include partials/head_custom
+  body.page-delete
+    include partials/window
+    if deleted
+      +window('Upload Deleted', 'Upload permanently removed')
+        p Bucket #[strong #{sid}] has been permanently removed.
+        p
+          a.btn(href=uploadAppPath) New upload
+    else
+      +window('Delete Upload', 'Confirm permanent deletion')
+        p Permanently delete upload #[strong #{sid}] and its files?
+        ul.delete-files
+          each name in fileNames
+            li= name
+        form(method='POST' action=actionUrl)
+          button.btn.btn-danger(type='submit') Delete permanently
+    include partials/footer

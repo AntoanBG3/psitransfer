@@ -6,6 +6,36 @@
   var help = document.getElementById('help-window');
   var helpButton = document.getElementById('help-button');
 
+  var helpCopy = {
+    'page-upload': [
+      'To send files, enter the upload password, add the files, choose how long to keep them and press Upload. Anyone with the link can download them; add a password if they need one.',
+      'Files are deleted when they expire. A one-time link stops working after the first download.'
+    ],
+    'page-download': [
+      'Click any file in the list to download it, or use the zip / tar.gz buttons to download all files at once. You can also copy a direct link or preview supported files.',
+      'Files are removed automatically when they expire. A one-time link stops working after the first download.'
+    ],
+    'page-admin': [
+      'Click any transfer row to inspect, download, or delete individual files. Use the action buttons on each row to copy its link, open it, or delete the entire bucket.',
+      'Use Upload Invites below to generate expiring single- or limited-use upload links for external users.'
+    ],
+    'page-delete': [
+      'Confirm deletion to permanently remove this upload and all of its files from the server.',
+      'This action cannot be undone.'
+    ],
+    'page-error': [
+      'The requested transfer could not be found. It may have expired, reached its download limit, or been deleted.',
+      'Use New upload to share a new set of files.'
+    ]
+  };
+  var helpPage = Object.keys(helpCopy).filter(function (c) { return body.classList.contains(c); })[0];
+  if (helpPage) {
+    var ht = document.getElementById('help-text');
+    var hs = document.getElementById('help-subtext');
+    if (ht) ht.textContent = helpCopy[helpPage][0];
+    if (hs) hs.textContent = helpCopy[helpPage][1];
+  }
+
   function showHelp(open) {
     help.hidden = !open;
     body.classList.toggle('help-open', open);
@@ -16,6 +46,9 @@
   document.getElementById('help-close').addEventListener('click', function () { showHelp(false); });
   document.getElementById('help-ok').addEventListener('click', function () { showHelp(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !help.hidden) showHelp(false); });
+  document.addEventListener('mousedown', function (e) {
+    if (!help.hidden && !help.contains(e.target) && !helpButton.contains(e.target)) showHelp(false);
+  });
 
   function $(sel) { return document.querySelector(sel); }
   function shown(sel) { var el = $(sel); return !!el && el.getClientRects().length > 0; }
@@ -29,6 +62,7 @@
       if ($('.upload-uploadPassword')) return ['login', 'Enter the upload password to start.'];
       if (vshown('#uploadRetryBtn')) return ['error', 'The upload stopped. Press Retry to continue.'];
       if (shown('.overall-process')) return ['uploading', 'Uploading. Keep this page open until it finishes.'];
+      if (shown('.upload-deleted')) return ['deleted', 'Upload deleted. Start a new upload when ready.'];
       if (shown('.share-link')) return ['uploaded', 'Done. Copy the link, show the QR code or send it by e-mail.'];
       var n = count('.upload-files tbody tr');
       if (n) return ['files', files(n) + ' ready. Add more or press Upload.'];
@@ -79,7 +113,10 @@
   function copies(state) {
     var newSession = $('.btn-new-session');
     if (page === 'page-upload') {
-      want('wizard-new', state === 'uploaded' ? newSession : null, $('.upload-success-btns'));
+      var newTarget = state === 'uploaded' ? $('.upload-success-btns')
+        : state === 'deleted' ? $('.upload-deleted-btns')
+        : null;
+      want('wizard-new', newTarget ? newSession : null, newTarget);
       var add = $('.upload-files .panel-body > .text-right > .btn');
       want('wizard-add', state === 'files' ? add : null, $('.upload-files .panel-heading'), 'Add files');
       var upload = vshown('#uploadRetryBtn') ? $('#uploadRetryBtn') : vshown('#uploadBtn') ? $('#uploadBtn') : null;

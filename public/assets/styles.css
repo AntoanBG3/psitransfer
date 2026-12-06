@@ -57,6 +57,7 @@ h3, h4 { font-size: 11px; font-weight: bold; margin: 0 0 8px; }
   width: 100%;
   max-width: 780px;
 }
+.page-admin #main-window { max-width: 980px; }
 
 .title-bar-text {
   display: flex;
@@ -155,14 +156,17 @@ body[data-state=loading] .window-body { min-height: 120px; }
   white-space: nowrap;
 }
 .btn:active:not([disabled]),
-.btn.active {
+.btn.active,
+button.btn:not(:disabled):active {
   box-shadow: var(--pressed);
   padding: 2px 11px 0 13px;
+  text-shadow: none;
 }
 .btn:focus-visible {
   outline: 1px dotted #000;
   outline-offset: -4px;
 }
+.btn-danger { color: #a00000 !important; }
 .btn[disabled] {
   color: var(--shadow) !important;
   text-shadow: 1px 1px 0 var(--hilite);
@@ -170,7 +174,11 @@ body[data-state=loading] .window-body { min-height: 120px; }
   pointer-events: none;
 }
 .btn-sm { min-width: 0; padding: 0 8px; }
-.btn-sm:active:not([disabled]) { padding: 2px 7px 0 9px; }
+.btn-sm:active:not([disabled]),
+button.btn-sm:not(:disabled):active { padding: 2px 7px 0 9px; }
+.btn-xs { min-width: 24px; min-height: 22px; padding: 0 5px; }
+.btn-xs:active:not([disabled]),
+button.btn-xs:not(:disabled):active { padding: 2px 4px 0 6px; }
 .btn-lg {
   min-height: 34px;
   min-width: 110px;
@@ -259,7 +267,22 @@ select.form-control {
   min-height: 28px;
 }
 select.form-control { height: 28px; }
-.input-sm { min-height: 24px; }
+.input-sm,
+input.form-control.input-sm,
+select.form-control.input-sm {
+  height: 24px;
+  min-height: 24px;
+}
+.form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.form-inline .form-group { margin: 0; min-width: 0; }
+.form-inline label { display: block; margin-bottom: 3px; }
+.form-inline .btn-sm { height: 24px; min-height: 24px; }
 
 .input-group { display: flex; align-items: stretch; }
 .input-group .form-control { flex: 1 1 auto; min-width: 0; }
@@ -307,12 +330,19 @@ select.form-control { height: 28px; }
   white-space: nowrap;
   transition: width 0.2s linear;
 }
-/* the overall bar carries text, so it is solid for legibility */
-.overall-process .progress-bar { background: var(--sel); padding-left: 6px; }
+.overall-process-bar { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.overall-process-text { color: #222; }
 .upload-files .progress { height: 12px; padding: 2px; margin-top: 4px; }
 
 /* ---------- tables: a white list in a sunken frame ---------- */
 
+.table-scroll {
+  overflow-x: auto;
+  background: var(--field);
+  box-shadow: var(--sunken);
+  padding: 2px;
+}
+.table-scroll > .table { box-shadow: none; }
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -332,8 +362,10 @@ select.form-control { height: 28px; }
 .table > tfoot > tr > td:first-child { padding-left: 8px; }
 .table > tbody > tr > td:last-child,
 .table > tfoot > tr > td:last-child { padding-right: 8px; }
-.table > tbody > tr + tr > td { border-top: 1px dotted var(--face); }
+.table > tbody > tr + tr > td,
+.table > tbody + tbody > tr:first-child > td { border-top: 1px dotted var(--face); }
 .table > thead > tr > th {
+  position: static;
   background: var(--face);
   box-shadow: var(--raised);
   padding: 3px 6px;
@@ -413,7 +445,16 @@ select.form-control { height: 28px; }
   padding: 8px;
   font-size: 12px;
 }
-.modal-body img { box-shadow: var(--sunken); padding: 2px; background: var(--field); }
+.modal-body img {
+  max-width: 100%;
+  max-height: 75vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  box-shadow: var(--sunken);
+  padding: 2px;
+  background: var(--field);
+}
 
 /* preview header: file name as the title bar, navigation underneath as a toolbar */
 .preview-modal .header > p {
@@ -448,19 +489,32 @@ td.file-icon { width: 56px; text-align: center; color: var(--sel); }
 
 /* ---------- upload page ---------- */
 
-.upload-app .share-link {
+.upload-app .share-link,
+.upload-app .delete-link {
   margin-top: 8px;
   background: var(--field);
   box-shadow: var(--sunken);
   padding: 6px 8px;
   word-break: break-all;
 }
-.upload-app .share-link .title { font-weight: bold; margin-right: 4px; }
+.upload-app .share-link .title,
+.upload-app .delete-link .title { font-weight: bold; margin-right: 4px; }
+.upload-app .delete-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.upload-app .delete-link-url { flex: 1 1 260px; min-width: 0; }
+.upload-app .delete-link-actions { flex: none; margin-left: auto; }
 .upload-app .overall-process .col-xs-12 { flex-direction: row; align-items: center; gap: 8px; }
 .upload-app .overall-process .col-xs-12 > .fa-icon { float: none !important; margin: 0 !important; flex: none; }
-.upload-app .overall-process .progress { flex: 1; }
-.upload-success-btns { margin-left: 8px; }
-.upload-app h3.text-success { line-height: 28px; margin: 0; }
+.upload-app .overall-process .btn { flex: none; }
+.upload-success-btns,
+.upload-deleted-btns { margin-left: 8px; }
+.upload-app h3.text-success,
+.upload-app h3.text-info { line-height: 28px; margin: 0; }
+.upload-app h3.text-info { color: #222; }
 
 .upload-files .empty-files-big-plus {
   text-align: center;
@@ -520,6 +574,8 @@ tbody.expanded { background: #ffffe1; }
 tbody.expanded .bucket td { font-weight: bold; }
 .table tr.file td:first-child { padding-left: 24px; }
 .table tfoot td { border-top: 1px solid var(--shadow); font-weight: bold; }
+.table-hover > tbody > tr.empty-row:hover,
+.table-hover > tbody > tr.empty-row:focus { background: transparent; color: inherit; }
 
 
 /* ---------- small screens ---------- */
@@ -529,14 +585,40 @@ tbody.expanded .bucket td { font-weight: bold; }
   #main-window > .window-body { margin: 8px; }
   /* 16px stops iOS zooming into a field on focus */
   input.form-control, select.form-control, .well input { font-size: 16px; }
-  .upload-success-btns { float: none !important; display: flex; margin: 0 0 8px; width: 100%; }
-  .upload-success-btns .btn { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+  .upload-success-btns,
+  .upload-deleted-btns { float: none !important; display: flex; margin: 0 0 8px; width: 100%; }
+  .upload-success-btns .btn,
+  .upload-deleted-btns .btn { flex: 1 1 0; min-width: 0; padding: 0 4px; }
   .modal { padding: 8px 4px; }
 }
 
-.page-admin .download-app > div { overflow-x: auto; }
+.page-admin .admin-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
 .page-admin .table td, .page-admin .table th { white-space: nowrap; }
-.page-admin .table td .fa-icon { float: none !important; margin-left: 6px; }
+.page-admin .table .btn-group { flex-wrap: nowrap; }
+.page-admin .admin-buckets { table-layout: fixed; min-width: 820px; }
+.page-admin .admin-invites { table-layout: fixed; min-width: 640px; }
+.page-admin col.col-date { width: 128px; }
+.page-admin col.col-num { width: 76px; }
+.page-admin col.col-size { width: 86px; }
+.page-admin col.col-actions { width: 104px; }
+.page-admin col.col-invite-label { width: 140px; }
+.page-admin col.col-invite-uses { width: 64px; }
+.page-admin col.col-invite-actions { width: 76px; }
+.page-admin .bucket-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.page-admin .bucket-toggle { flex: none; width: 10px; text-align: center; }
+.page-admin .bucket-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-admin .bucket-key { flex: none; }
+.page-admin td.file-name,
+.page-admin td.col-truncate,
+.page-admin td.invite-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-admin .invite-label { flex: 1 1 180px; }
+.page-admin .invite-expires { flex: 0 0 110px; }
+.page-admin .invite-uses { flex: 0 0 76px; }
 
 /* Settings: retention and password side by side, upload button under them */
 .upload-app .col-sm-5 .panel-body {
@@ -564,9 +646,14 @@ tbody.expanded .bucket td { font-weight: bold; }
 /* the pixel font's "1" leaves almost no gap before the next word ("1 Week") */
 select { word-spacing: 2px; }
 
-/* the "not found" page is a message box */
-.page-error #main-window { max-width: 420px; }
-.page-error .window-body > p:last-child { margin: 0; }
+/* the "not found" and self-delete pages are message boxes */
+.page-error #main-window,
+.page-delete #main-window { max-width: 420px; }
+.page-error .window-body > p:last-child,
+.page-delete .window-body > p:last-child,
+.page-delete .window-body > form:last-child { margin: 0; }
+.page-delete .delete-files { margin: 0 0 12px; padding-left: 18px; }
+.page-delete .delete-files li { word-break: break-word; margin-bottom: 2px; }
 
 /* the dropdown button fills the field's height, drawn like 98.css's own button */
 select, select.form-control {

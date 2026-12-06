@@ -66,4 +66,5 @@ module.exports = {
   cancel: "Cancel",
   maxFileSizeHint: "Max file size",
   maxBucketSizeHint: "Max upload size",
+  inviteInvalid: "This upload invite link is invalid or has expired.",
 }

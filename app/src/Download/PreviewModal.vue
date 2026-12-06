@@ -6,17 +6,17 @@
       div
         small {{currentIndex+1}} / {{files.length}}
         span.btn-group
-          a.btn.btn-sm.btn-default(title="previous", @click="prev", v-show="currentIndex > 0")
+          a.btn.btn-sm.btn-default(href="#", role="button", tabindex="0", title="previous", @click.prevent="prev", @keydown.space.prevent="prev", v-show="currentIndex > 0")
             icon(name="arrow-left")
-          a.btn.btn-sm.btn-default(title="next", @click="next", v-show="currentIndex < files.length-1")
+          a.btn.btn-sm.btn-default(href="#", role="button", tabindex="0", title="next", @click.prevent="next", @keydown.space.prevent="next", v-show="currentIndex < files.length-1")
             icon(name="arrow-right")
-          a.btn.btn-sm.btn-default(title="toggle line wrap", @click="lineWrap = !lineWrap", :class="{active:lineWrap}", v-show="current.previewType === 'text'")
+          a.btn.btn-sm.btn-default(href="#", role="button", tabindex="0", title="toggle line wrap", @click.prevent="lineWrap = !lineWrap", @keydown.space.prevent="lineWrap = !lineWrap", :class="{active:lineWrap}", v-show="current.previewType === 'text'")
             icon(name="undo-alt", flip="vertical")
     div(slot="body")
       div(v-if="current.previewType === 'image'", style="text-align:center")
-        img(:src="current.url", style="max-width: 100%; height:auto")
+        img(:src="current.url")
       div(v-if="current.previewType === 'text'")
-        pre(:style="{'white-space':lineWrap?'pre-wrap':'pre'}") {{ previewText }}
+        pre(:style="{'white-space':lineWrap?'pre-wrap':'pre'}") {{ loadingText ? 'Loading...' : previewText }}
       p(v-if="current.previewType === false", style="text-align:center")
         strong.text-danger {{ $root.lang.noPreviewAvailable }}
 </template>
@@ -34,6 +34,7 @@
     data() {
       return {
         previewText: '',
+        loadingText: false,
         lineWrap: false,
         current: false
       };
@@ -68,14 +69,20 @@
 
       getPreviewText() {
         this.previewText = '';
+        this.loadingText = true;
         const xhr = new XMLHttpRequest();
         xhr.open('GET', this.current.url);
         xhr.onload = () => {
+          this.loadingText = false;
           if(xhr.status === 200) {
             this.previewText = xhr.responseText
           } else {
             this.previewText = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
           }
+        };
+        xhr.onerror = () => {
+          this.loadingText = false;
+          this.previewText = 'Network error: failed to load preview.';
         };
         xhr.send();
       },

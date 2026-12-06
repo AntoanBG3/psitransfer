@@ -16,6 +16,10 @@
         icon.fa-fw(name="exclamation-triangle")
         |  {{ error }}
     form.well.upload-uploadPassword(v-if='showLogin', @submit.prevent='setUploadPass()')
+      .alert.alert-danger(v-if="inviteInvalid")
+        strong
+          icon.fa-fw(name="exclamation-triangle")
+          |  {{ $root.lang.inviteInvalid || 'This upload invite link is invalid or has expired.' }}
       h3 {{ $root.lang.uploadPassword }}
       .form-group
         input.form-control(type='password', v-model='uploadPassword', autofocus)
@@ -28,7 +32,8 @@
     div(v-else-if="$root.configFetched")
       .well(v-show="state === 'uploaded'")
         template(v-if="deleted")
-          h3.text-info
+          .pull-right.btn-group.upload-deleted-btns
+          h3.text-info.upload-deleted
             icon.fa-fw(name="trash-alt")
             |  {{ $root.lang.uploadDeleted }}
         template(v-else)
@@ -64,12 +69,12 @@
             span.title {{ $root.lang.downloadLink }}:
             |
             a(:href='shareUrl') {{ shareUrl }}
-          div.delete-link(v-if="deleteUrl", style="margin-top: 8px")
-            span.title {{ $root.lang.deleteLink }}:
-            |
-            a(:href='deleteUrl') {{ deleteUrl }}
-            |
-            span.btn-group(style="margin-left: 6px")
+          div.delete-link(v-if="deleteUrl")
+            span.delete-link-url
+              span.title {{ $root.lang.deleteLink }}:
+              |
+              a(:href='deleteUrl') {{ deleteUrl }}
+            span.btn-group.delete-link-actions
               clipboard.btn.btn-xs.btn-default(
                 :value='deleteUrl',
                 :title="$root.lang.copyToClipboard",
@@ -84,18 +89,17 @@
                 |  {{ $root.lang.deleteNow }}
       .row.overall-process(v-show="state === 'uploading'")
         .col-xs-12
-          button.btn.btn-sm.btn-danger.pull-right(
+          icon.pull-left(name="spinner", scale="2", spin="")
+          .overall-process-bar
+            .progress
+              .progress-bar.progress-bar-success.progress-bar-striped.active(:style="{width: percentUploaded+'%'}")
+            small.overall-process-text {{ percentUploaded }}% ({{ humanFileSize(bytesUploaded) }} / {{ humanFileSize(bucketSize) }})
+          button.btn.btn-sm.btn-danger(
             type="button",
-            @click="cancelUpload()",
-            style="margin-left: 10px"
+            @click="cancelUpload()"
           )
             icon.fa-fw(name="times-circle")
             |  {{ $root.lang.cancel }}
-          icon.pull-left(name="spinner", scale="2", spin="", style="margin-right: 10px")
-          .progress
-            .progress-bar.progress-bar-success.progress-bar-striped.active(:style="{width: percentUploaded+'%'}")
-              span(v-show='percentUploaded>8') {{ percentUploaded }}%
-              span(v-show='percentUploaded>15' style="margin-left: 10px") ({{ humanFileSize(bytesUploaded) }} / {{ humanFileSize(bucketSize) }})
       .row
         .col-sm-7
           files
@@ -152,7 +156,7 @@
 
     computed: {
       ...mapState(['state']),
-      ...mapState('config', ['uploadPassRequired', 'uploadPass', 'requireBucketPassword', 'disableQrCode']),
+      ...mapState('config', ['uploadPassRequired', 'uploadPass', 'requireBucketPassword', 'disableQrCode', 'inviteInvalid']),
       ...mapState('upload', ['sid', 'files', 'password']),
       ...mapGetters(['error', 'disabled']),
       ...mapGetters('upload', ['percentUploaded', 'shareUrl', 'deleteUrl', 'bucketSize', 'bytesUploaded',
@@ -222,7 +226,7 @@
         }
       },
       newSession() {
-        if (!confirm(this.$root.lang.createNewUploadSession)) return;
+        if (!this.deleted && !confirm(this.$root.lang.createNewUploadSession)) return;
         document.location.reload();
       },
       async setUploadPass() {
@@ -258,20 +262,3 @@
 
   }
 </script>
-
-<style>
-  @media all and (max-width: 500px) {
-    .well {
-      padding: 19px 8px;
-    }
-    .upload-success-btns {
-      width: 100%;
-      margin-bottom: 10px;
-    }
-
-    .upload-success-btns .btn {
-      padding: 7px 5px;
-      font-size: 12px;
-    }
-  }
-</style>

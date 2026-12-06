@@ -57,12 +57,23 @@
                 file-icon(:file='file')
               td
                 div.pull-right.btn-group
-                  clipboard.btn.btn-sm.btn-default(:value='baseURI + file.url', @change='copied(file, $event)', :title='$root.lang.copyToClipboard')
-                    a
-                      icon(name="copy")
-                  a.btn.btn-sm.btn-default(:title="$root.lang.preview", @click.prevent.stop="preview=file", v-if="file.previewType")
+                  clipboard.btn.btn-sm.btn-default(:value='baseURI + file.url', :title='$root.lang.copyToClipboard', tabindex="0")
+                    template(slot-scope="slot")
+                      icon(name="check", v-if="slot.state === 'copied'")
+                      icon(name="exclamation-triangle", v-else-if="slot.state === 'error'")
+                      icon(name="copy", v-else)
+                  a.btn.btn-sm.btn-default(
+                    href="#",
+                    :title="$root.lang.preview",
+                    @click.prevent.stop="preview=file",
+                    @keydown.enter.prevent.stop="preview=file",
+                    @keydown.space.prevent.stop="preview=file",
+                    tabindex="0",
+                    role="button",
+                    v-if="file.previewType"
+                  )
                     icon(name="eye")
-                i.pull-right.fa.fa-check.text-success.downloaded(v-show='file.downloaded')
+                icon.pull-right.text-success.downloaded(name="check", v-show='file.downloaded')
                 p
                   strong {{ file.metadata.name }}
                   small.file-size(v-if="isFinite(file.size)") ({{ humanFileSize(file.size) }})
@@ -149,10 +160,6 @@
         this.files.forEach(f => { f.downloaded = true; })
       },
 
-      copied(file, $event) {
-        file.downloaded = $event === 'copied';
-      },
-
       humanFileSize(fileSizeInBytes) {
         let i = -1;
         const byteUnits = [' kB', ' MB', ' GB', ' TB', 'PB', 'EB', 'ZB', 'YB'];
@@ -216,7 +223,12 @@
             this.loading = false;
           } else {
             this.error = `${ xhr.status } ${ xhr.statusText }: ${ xhr.responseText }`;
+            this.loading = false;
           }
+        };
+        xhr.onerror = () => {
+          this.error = 'Network error: failed to load files.';
+          this.loading = false;
         };
         xhr.send();
       },
