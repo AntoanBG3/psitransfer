@@ -25,8 +25,10 @@
             th SID
             th Created
             th Downloaded
+            th.text-right Downloads
             th Expire
-            th Size
+            th.text-right Size
+            th.text-right Actions
         template(v-for="(bucket, sid) in db")
           tbody(:class="{expanded: expand===sid}")
             tr.bucket(@click="expandView(sid)")
@@ -37,10 +39,32 @@
               td
                 template(v-if="sum[sid].lastDownload") {{ sum[sid].lastDownload | date}}
                 template(v-else="") -
+              td.text-right {{ sum[sid].downloads }}
               td
                 template(v-if="typeof sum[sid].firstExpire === 'number'") {{ sum[sid].firstExpire | date }}
                 template(v-else)  {{ sum[sid].firstExpire }}
               td.text-right {{ humanFileSize(sum[sid].size) }}
+              td.text-right(@click.stop)
+                span.btn-group
+                  a.btn.btn-xs.btn-default(
+                    href="#",
+                    @click.prevent="copyText(bucketUrl(sid), sid)",
+                    :title="copiedKey === sid ? 'Copied!' : 'Copy download link'"
+                  )
+                    icon(:name="copiedKey === sid ? 'check' : 'copy'")
+                  a.btn.btn-xs.btn-default(
+                    :href="bucketUrl(sid)",
+                    target="_blank",
+                    rel="noopener",
+                    title="Open download page"
+                  )
+                    icon(name="external-link-alt")
+                  a.btn.btn-xs.btn-danger(
+                    href="#",
+                    @click.prevent="deleteBucket(sid)",
+                    title="Delete bucket"
+                  )
+                    icon(name="trash-alt")
           tbody.expanded(v-if="expand === sid")
             template(v-for="file in bucket")
               tr.file
@@ -49,14 +73,79 @@
                 td
                   template(v-if="file.metadata.lastDownload") {{ +file.metadata.lastDownload | date}}
                   template(v-else="") -
+                td.text-right {{ +file.metadata.downloadCount || 0 }}
                 td
                   template(v-if="typeof file.expireDate === 'number'") {{ file.expireDate | date }}
                   template(v-else) {{ file.expireDate }}
                 td.text-right {{ humanFileSize(file.size) }}
+                td.text-right
+                  span.btn-group(v-if="file.key")
+                    a.btn.btn-xs.btn-default(
+                      :href="fileUrl(sid, file.key)",
+                      title="Download file"
+                    )
+                      icon(name="download")
+                    a.btn.btn-xs.btn-danger(
+                      href="#",
+                      @click.prevent="deleteFile(sid, file.key, file.metadata.name)",
+                      title="Delete file"
+                    )
+                      icon(name="trash-alt")
         tfoot
           tr
-            td(colspan="3")
-            td.text-right(colspan="2") Sum: {{ humanFileSize(sizeSum) }}
+            td(colspan="4")
+            td.text-right(colspan="3") Sum: {{ humanFileSize(sizeSum) }}
+
+      .panel.panel-default(style="margin-top: 20px")
+        .panel-heading
+          strong
+            icon.fa-fw(name="link")
+            |  Upload Invites
+        .panel-body
+          form.form-inline(@submit.prevent="createInvite", style="margin-bottom: 12px")
+            .form-group(style="margin-right: 8px")
+              input.form-control.input-sm(type="text", v-model="newInvite.label", placeholder="Label (optional)")
+            .form-group(style="margin-right: 8px")
+              select.form-control.input-sm(v-model.number="newInvite.expiresIn")
+                option(:value="3600") 1 Hour
+                option(:value="86400") 1 Day
+                option(:value="604800") 1 Week
+                option(:value="2592000") 30 Days
+            .form-group(style="margin-right: 8px")
+              input.form-control.input-sm(type="number", min="1", max="100", v-model.number="newInvite.maxUses", style="width: 80px", title="Max uses")
+            button.btn.btn-sm.btn-primary(type="submit")
+              icon.fa-fw(name="plus")
+              |  Create invite
+          table.table.table-condensed(v-if="invites.length")
+            thead
+              tr
+                th Label
+                th Uses
+                th Expires
+                th Link
+                th.text-right Actions
+            tbody
+              tr(v-for="inv in invites", :key="inv.token")
+                td {{ inv.label || '-' }}
+                td {{ inv.uses }} / {{ inv.maxUses }}
+                td {{ inv.expiresAt | date }}
+                td
+                  code {{ inviteFullUrl(inv) }}
+                td.text-right
+                  span.btn-group
+                    a.btn.btn-xs.btn-default(
+                      href="#",
+                      @click.prevent="copyText(inviteFullUrl(inv), inv.token)",
+                      :title="copiedKey === inv.token ? 'Copied!' : 'Copy invite link'"
+                    )
+                      icon(:name="copiedKey === inv.token ? 'check' : 'copy'")
+                    a.btn.btn-xs.btn-danger(
+                      href="#",
+                      @click.prevent="revokeInvite(inv.token)",
+                      title="Revoke invite"
+                    )
+                      icon(name="trash-alt")
+          p.text-muted(v-else) No active upload invites.
 
 </template>
 
@@ -66,6 +155,13 @@
   import 'vue-awesome/icons/sync-alt';
   import 'vue-awesome/icons/sign-in-alt';
   import 'vue-awesome/icons/key';
+  import 'vue-awesome/icons/copy';
+  import 'vue-awesome/icons/check';
+  import 'vue-awesome/icons/external-link-alt';
+  import 'vue-awesome/icons/trash-alt';
+  import 'vue-awesome/icons/download';
+  import 'vue-awesome/icons/link';
+  import 'vue-awesome/icons/plus';
 
 
   export default {
@@ -75,12 +171,19 @@
       return {
         db: {},
         sum: {},
+        invites: [],
+        newInvite: {
+          label: '',
+          expiresIn: 86400,
+          maxUses: 1,
+        },
         loggedIn: false,
         password: '',
         error: '',
         passwordWrong: false,
         expand: false,
-        sizeSum: 0
+        sizeSum: 0,
+        copiedKey: null,
       }
     },
 
@@ -88,6 +191,40 @@
       expandView(sid) {
         if(this.expand === sid) return this.expand = false;
         this.expand = sid;
+      },
+
+      bucketUrl(sid) {
+        return this.$root.baseURI + sid;
+      },
+
+      fileUrl(sid, key) {
+        return this.$root.baseURI + 'files/' + sid + '++' + key;
+      },
+
+      inviteFullUrl(inv) {
+        const origin = document.location.origin || '';
+        return origin + inv.url;
+      },
+
+      copyText(text, key) {
+        const done = () => {
+          this.copiedKey = key;
+          setTimeout(() => {
+            if (this.copiedKey === key) this.copiedKey = null;
+          }, 1500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => {});
+        } else {
+          const el = document.createElement('textarea');
+          el.value = text;
+          el.style.position = 'fixed';
+          el.style.opacity = '0';
+          document.body.appendChild(el);
+          el.select();
+          try { document.execCommand('copy'); done(); } catch (e) {}
+          document.body.removeChild(el);
+        }
       },
 
       login() {
@@ -103,6 +240,7 @@
               this.error = '';
               this.passwordWrong = false;
               this.expandDb();
+              this.fetchInvites();
             }
             catch(e) {
               this.error = e.toString();
@@ -115,18 +253,95 @@
         xhr.send();
       },
 
+      deleteBucket(sid) {
+        if (!confirm(`Delete bucket ${sid} and all its files?`)) return;
+        const xhr = new XMLHttpRequest();
+        xhr.open('DELETE', 'admin/' + encodeURIComponent(sid));
+        xhr.setRequestHeader('x-passwd', this.password);
+        xhr.onload = () => {
+          if (xhr.status === 204 || xhr.status === 404) {
+            this.login();
+          } else {
+            this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
+          }
+        };
+        xhr.send();
+      },
+
+      deleteFile(sid, key, name) {
+        if (!confirm(`Delete file "${name || key}"?`)) return;
+        const xhr = new XMLHttpRequest();
+        xhr.open('DELETE', 'admin/' + encodeURIComponent(sid) + '/' + encodeURIComponent(key));
+        xhr.setRequestHeader('x-passwd', this.password);
+        xhr.onload = () => {
+          if (xhr.status === 204 || xhr.status === 404) {
+            this.login();
+          } else {
+            this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
+          }
+        };
+        xhr.send();
+      },
+
+      fetchInvites() {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', 'invites');
+        xhr.setRequestHeader('x-passwd', this.password);
+        xhr.onload = () => {
+          if (xhr.status === 200) {
+            try {
+              this.invites = JSON.parse(xhr.responseText);
+            } catch (e) {}
+          }
+        };
+        xhr.send();
+      },
+
+      createInvite() {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', 'invites');
+        xhr.setRequestHeader('x-passwd', this.password);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onload = () => {
+          if (xhr.status === 201) {
+            this.newInvite.label = '';
+            this.fetchInvites();
+          } else {
+            this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
+          }
+        };
+        xhr.send(JSON.stringify(this.newInvite));
+      },
+
+      revokeInvite(token) {
+        const xhr = new XMLHttpRequest();
+        xhr.open('DELETE', 'invites/' + encodeURIComponent(token));
+        xhr.setRequestHeader('x-passwd', this.password);
+        xhr.onload = () => {
+          if (xhr.status === 204 || xhr.status === 404) {
+            this.fetchInvites();
+          } else {
+            this.error = `${xhr.status} ${xhr.statusText}: ${xhr.responseText}`;
+          }
+        };
+        xhr.send();
+      },
+
       expandDb() {
         this.sizeSum = 0;
+        this.sum = {};
         Object.keys(this.db).forEach(sid => {
           const bucketSum = {
             firstExpire: Number.MAX_SAFE_INTEGER,
             lastDownload: 0,
+            downloads: 0,
             created: Number.MAX_SAFE_INTEGER,
             password: false,
             size: 0
           };
           this.db[sid].forEach(file => {
-            bucketSum.size += file.size;
+            bucketSum.size += Number(file.size) || 0;
+            bucketSum.downloads += (+file.metadata.downloadCount || 0);
             if(file.metadata._password) {
               bucketSum.password = true;
             }
@@ -151,13 +366,15 @@
       },
 
       humanFileSize(fileSizeInBytes) {
+        let size = Number(fileSizeInBytes);
+        if (!Number.isFinite(size) || size <= 0) return '0.00 kB';
         let i = -1;
         const byteUnits = [' kB', ' MB', ' GB', ' TB', 'PB', 'EB', 'ZB', 'YB'];
         do {
-          fileSizeInBytes = fileSizeInBytes / 1024;
+          size = size / 1024;
           i++;
-        } while(fileSizeInBytes > 1024);
-        return Math.max(fileSizeInBytes, 0.00).toFixed(2) + byteUnits[i];
+        } while(size > 1024);
+        return Math.max(size, 0.00).toFixed(2) + byteUnits[i];
       },
 
     },

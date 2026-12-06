@@ -59,4 +59,11 @@ module.exports = {
   linkNameHint: "A link with a name needs a password and is kept for one day at most.",
   linkNameTaken: "This name is already in use.",
   linkNameReserved: "This name cannot be used.",
+  deleteLink: "Delete Link",
+  deleteNow: "Delete",
+  confirmDeleteUpload: "Permanently delete this upload?",
+  uploadDeleted: "Upload deleted.",
+  cancel: "Cancel",
+  maxFileSizeHint: "Max file size",
+  maxBucketSizeHint: "Max upload size",
 }

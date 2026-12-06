@@ -1,6 +1,5 @@
 const path = require('path');
 const fs = require('fs');
-const fsp = require('fs-promise');
 
 // Default Config
 // Do not edit this, generate a config.<ENV>.js for your NODE_ENV
@@ -71,7 +70,7 @@ const config = {
 
 // Load NODE_ENV specific config
 const envConfFile = path.resolve(__dirname, `config.${ process.env.NODE_ENV }.js`);
-if (process.env.NODE_ENV && fsp.existsSync(envConfFile)) {
+if (process.env.NODE_ENV && fs.existsSync(envConfFile)) {
   Object.assign(config, require(envConfFile));
 }
 
@@ -118,10 +117,14 @@ for (let k in config) {
   }
 }
 
+if (!config.baseUrl.startsWith('/')) config.baseUrl = '/' + config.baseUrl;
 if (!config.baseUrl.endsWith('/')) config.baseUrl = config.baseUrl + '/';
+if (!config.uploadAppPath.startsWith('/')) config.uploadAppPath = '/' + config.uploadAppPath;
 if (!config.uploadAppPath.endsWith('/')) config.uploadAppPath = config.uploadAppPath + '/';
 
-config.uploadAppPath = config.baseUrl.substr(0, config.baseUrl.length - 1) + config.uploadAppPath;
+if (!config.uploadAppPath.startsWith(config.baseUrl)) {
+  config.uploadAppPath = config.baseUrl.slice(0, -1) + config.uploadAppPath;
+}
 
 // Load language files
 config.languages = {
