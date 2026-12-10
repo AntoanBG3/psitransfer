@@ -88,7 +88,8 @@ test('pages link versioned assets, which are cached for a year', async () => {
   assert.strictEqual(missing.status, 404);
   assert.doesNotMatch(missing.headers['cache-control'] || '', /immutable/);
   assert.match(html, new RegExp(`app/~${ v }/common\\.js`));
-  assert.match(html, new RegExp(`assets/~${ v }/98/ms_sans_serif\\.woff2" rel="preload" as="font"`));
+  // styles.css replaces 98.css's bitmap font, so preloading it would be wasted
+  assert.doesNotMatch(html, /rel="preload" as="font"/);
 
   // the font is referenced relatively from 98.css, so it inherits the version
   for (const p of [`/assets/~${ v }/98/98.css`, `/assets/~${ v }/98/ms_sans_serif.woff2`, `/assets/~${ v }/styles.css`]) {
@@ -172,9 +173,9 @@ test('the upload page carries translations and config', async (t) => {
   // the same assets as a Link header, for 103 Early Hints
   const v = html.match(/assets\/~([0-9a-f]{12})\//)[1];
   const links = page.headers.link.split(', ');
-  assert.strictEqual(links.length, 7);
+  assert.strictEqual(links.length, 5);
   for (const link of links) {
-    const [, url] = link.match(/^<(\/[^>]+)>; rel=preload; as=(style|font|script)/) || [];
+    const [, url] = link.match(/^<(\/[^>]+)>; rel=preload; as=(style|script)/) || [];
     assert.ok(url && url.includes(`/~${ v }/`), link);
     assert.ok(html.includes(url.slice(1)), `${ url } is used by the page`);
   }
