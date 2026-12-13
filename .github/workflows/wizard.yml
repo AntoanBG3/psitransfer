@@ -1,6 +1,6 @@
 name: wizard image
 
-# Builds ghcr.io/<owner>/psitransfer:wizard for the "wizard" home server:
+# Builds and deploys ghcr.io/<owner>/wizard-psitransfer:wizard for the "wizard" home server:
 # upstream psi-4ward/psitransfer master merged into this branch (Win98 theme).
 # Runs weekly so upstream fixes arrive without a manual merge. A merge conflict
 # fails the run; resolve it locally with `git merge upstream/master` and push.
@@ -27,6 +27,9 @@ jobs:
     permissions:
       contents: write
       packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +64,7 @@ jobs:
         id: meta
         run: |
           owner=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
-          echo "image=${REGISTRY}/${owner}/psitransfer" >> "$GITHUB_OUTPUT"
+          echo "image=${REGISTRY}/${owner}/wizard-psitransfer" >> "$GITHUB_OUTPUT"
           echo "tag=${{ steps.merge.outputs.upstream }}-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
@@ -87,3 +90,65 @@ jobs:
             org.opencontainers.image.licenses=BSD-2-Clause
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to wizard
+    needs: image
+    runs-on: [self-hosted, wizard]
+    timeout-minutes: 10
+    concurrency:
+      group: psitransfer-production-deploy
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://transfer.peychev.uk
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Pull tested image, deploy & verify transfer.peychev.uk
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ needs.image.outputs.image }}
+          TAG: ${{ needs.image.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          STACK_DIR="$HOME/docker/psitransfer"
+          export DOCKER_CONFIG="$RUNNER_TEMP/docker-config"
+          mkdir -p "$DOCKER_CONFIG"
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+          docker pull "${IMAGE}:${TAG}"
+
+          PREV_IMAGE=$(docker inspect -f '{{.Image}}' psitransfer 2>/dev/null || true)
+          [ -n "$PREV_IMAGE" ] && docker tag "$PREV_IMAGE" "rollback/psitransfer:pre-${TAG}" || true
+
+          docker tag "${IMAGE}:${TAG}" "${IMAGE}:wizard"
+          (cd "$STACK_DIR" && docker compose up -d --no-build psitransfer)
+
+          healthy=false
+          for _ in $(seq 30); do
+            if curl -fsS --max-time 8 https://transfer.peychev.uk/robots.txt > /dev/null 2>&1; then
+              healthy=true
+              break
+            fi
+            sleep 3
+          done
+
+          if [ "$healthy" != "true" ]; then
+            echo "Health check failed for psitransfer; rolling back!" >&2
+            if [ -n "$PREV_IMAGE" ]; then
+              docker tag "$PREV_IMAGE" "${IMAGE}:wizard"
+              (cd "$STACK_DIR" && docker compose up -d --no-build psitransfer) || true
+            fi
+            if [ -x /usr/local/bin/homeserver-notify ]; then
+              /usr/local/bin/homeserver-notify "PsiTransfer deploy FAILED ($TAG)" "Health check failed; rolled back to previous image." || true
+            fi
+            exit 1
+          fi
+
+          echo "transfer.peychev.uk is live on ${TAG}"
+          docker image prune -f --filter "until=168h" > /dev/null 2>&1 || true
