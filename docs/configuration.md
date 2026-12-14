@@ -57,7 +57,7 @@ Fired once per completed file (multiple files in the same bucket share `metadata
   "metadata": {
     "sid": "6055ab792b6c",
     "retention": "3600",
-    "password": "$argon2id$v=19$...",
+    "_password": true,
     "name": "report.pdf",
     "comment": "Quarterly summary",
     "type": "application/pdf",
@@ -68,16 +68,16 @@ Fired once per completed file (multiple files in the same bucket share `metadata
 }
 ```
 
-Bucket passwords are stored and emitted as Argon2id hashes rather than plaintext.
+Bucket passwords are stripped from the payload and replaced with `"_password": true`.
 
 ### `fileDownloadedWebhook`
 
-Fired after a completed file download:
+Fired on completed file and archive downloads (`fileDownloaded` and `archiveDownloaded`):
 
 ```json
 {
-  "sid": "6055ab792b6c",
-  "name": "report.pdf",
+  "fid": "6055ab792b6c",
+  "file": "report.pdf",
   "date": 1733500099415
 }
 ```

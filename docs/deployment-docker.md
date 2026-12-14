@@ -2,8 +2,8 @@
 
 Prebuilt `linux/amd64` images are published to GitHub Container Registry from the `wizard` branch:
 
-- `ghcr.io/antoanbg3/psitransfer:wizard` — latest tested build (updated on every push and weekly on Monday)
-- `ghcr.io/antoanbg3/psitransfer:<upstream-sha>-<fork-sha>` — immutable tag for pinning or rollbacks
+- `ghcr.io/antoanbg3/wizard-psitransfer:wizard` — latest tested build (updated on every push and weekly on Monday)
+- `ghcr.io/antoanbg3/wizard-psitransfer:<upstream-sha>-<fork-sha>` — immutable tag for pinning or rollbacks
 
 ## Volume Permissions
 
@@ -21,7 +21,7 @@ The image runs cleanly with a read-only root filesystem, dropped Linux capabilit
 ```yaml
 services:
   psitransfer:
-    image: ghcr.io/antoanbg3/psitransfer:wizard
+    image: ghcr.io/antoanbg3/wizard-psitransfer:wizard
     container_name: psitransfer
     restart: unless-stopped
     init: true
@@ -61,4 +61,4 @@ docker compose pull
 docker compose up -d
 ```
 
-To roll back, replace `:wizard` with an earlier `<upstream-sha>-<fork-sha>` image tag from the [GitHub Packages list](https://github.com/AntoanBG3/psitransfer/pkgs/container/psitransfer) and re-run `docker compose pull && docker compose up -d`.
+To roll back, replace `:wizard` with an earlier `<upstream-sha>-<fork-sha>` image tag from the [GitHub Packages list](https://github.com/AntoanBG3/psitransfer/pkgs/container/wizard-psitransfer) and re-run `docker compose pull && docker compose up -d`.

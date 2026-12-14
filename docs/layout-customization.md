@@ -5,10 +5,12 @@ The frontend is split into three Vue bundles mounted into Pug templates under `p
 - `public/pug/upload.pug` (mounts on `#upload`)
 - `public/pug/download.pug` (mounts on `#download`)
 - `public/pug/admin.pug` (mounts on `#admin`)
+- `public/pug/delete.pug` (server-rendered self-delete confirmation page)
 - `public/pug/error.pug` (server-rendered error page)
 
 Shared chrome lives in `public/pug/partials/`:
 
+- `partials/head.pug` — `<head>` metadata, asset preloads, and stylesheet links
 - `partials/window.pug` — Windows 98 frame and status bar wrapper
 - `partials/footer.pug` — Help dialog and attribution
 - `partials/head_custom.pug` — Hook for injecting custom stylesheets or meta tags

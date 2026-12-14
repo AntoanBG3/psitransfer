@@ -6,9 +6,8 @@ PsiTransfer exposes endpoints for streaming uploads, resumable Tus uploads, buck
 
 | Header | Used by | Description |
 |---|---|---|
-| `X-Passwd` | `/admin/*`, `/invites` | Admin password (`PSITRANSFER_ADMIN_PASS`) |
-| `X-Upload-Pass` | `PUT`, `/files/*`, `/config.json` | Upload password (`PSITRANSFER_UPLOAD_PASS`) |
-| `X-Invite-Token` | `PUT`, `/files/*`, `/config.json` | Scoped upload invite token (alternatively `?invite=<token>` query param) |
+| `X-Passwd` | `/admin/*`, `/invites`, `PUT`, `/files/*`, `/config.json` | Admin password (`PSITRANSFER_ADMIN_PASS`) on admin/invite routes, or upload password (`PSITRANSFER_UPLOAD_PASS`) on upload routes |
+| `X-Invite-Token` | `PUT`, `/files/*`, `/config.json` | Scoped upload invite token (`?invite=<token>` query param is also accepted on `PUT` and `/config.json`; Tus `/files/*` requires the header) |
 | `X-Download-Pass` | `GET /:sid.json`, `PUT` | ASCII bucket download password |
 | `X-Download-Pass-B64` | `GET /:sid.json` | Base64-encoded UTF-8 bucket download password (for non-ASCII passwords) |
 
@@ -29,12 +28,12 @@ The request body is streamed directly to disk with live byte-limit enforcement a
 
 | Header | Required | Default | Description |
 |---|---|---|---|
-| `X-Upload-Pass` | If `uploadPass` set | — | Upload password (omit if using an invite token) |
+| `X-Passwd` | If `uploadPass` set | — | Upload password (omit if using an invite token) |
 | `X-Invite-Token` | No | — | Upload invite token (or pass `?invite=<token>`) |
 | `X-Retention` | No | `defaultRetention` | Retention key from `config.retentions` (e.g., `one-time`, `3600`, `86400`, `604800`) |
 | `X-Bucket-Password` | If required or link name | — | Download password for the bucket (`X-Download-Pass` is also accepted) |
 | `X-Comment` | No | `""` | File comment (truncated to 1000 characters) |
-| `X-Sid` | No | random 12-hex ID | Custom link name or existing unlocked bucket ID |
+| `X-Sid` | No | random 12-hex ID | Custom link name (canonical lowercase alphanumeric `[a-z0-9]{1,64}`, requires a password and `one-time` or `<= 86400` retention) or existing unlocked bucket ID |
 | `X-Lock` | No | `true` | Set to `false`, `no`, or `0` to keep the bucket open for additional files |
 | `Content-Type` | No | `application/octet-stream` | Stored MIME type |
 | `Accept` | No | `text/plain` | Set to `application/json` for structured JSON output |
@@ -68,12 +67,12 @@ Pass `X-Lock: false` on the first file, reuse the returned `X-Sid`, and let the 
 
 ```bash
 SID=$(curl -sS -D - -o /dev/null -T part1.bin \
-  -H "X-Upload-Pass: replace-with-upload-password" \
+  -H "X-Passwd: replace-with-upload-password" \
   -H "X-Lock: false" \
   https://transfer.example.com/files/part1.bin | awk -F': ' '/^[xX]-[sS]id:/ {print $2}' | tr -d '\r')
 
 curl -T part2.bin \
-  -H "X-Upload-Pass: replace-with-upload-password" \
+  -H "X-Passwd: replace-with-upload-password" \
   -H "X-Sid: $SID" \
   https://transfer.example.com/files/part2.bin
 ```
@@ -146,7 +145,7 @@ Returns `204 No Content` on success or `404 Not Found` if the token does not exi
 
 Enabled when `PSITRANSFER_ADMIN_PASS` is configured. All requests require `X-Passwd`.
 
-- `GET /admin/data.json` — Returns all active buckets and file entries (including `downloads` counts; password hashes and delete token hashes are stripped).
+- `GET /admin/data.json` — Returns all active buckets and file entries (including `downloads` counts). Password hashes and delete token hashes are stripped; for password-protected buckets, `_password: true` is set and `key`, `metadata.key`, and `url` are omitted.
 - `DELETE /admin/:sid` — Permanently deletes an entire bucket (`204 No Content`, or `404 Not Found`).
 - `DELETE /admin/:sid/:key` — Permanently deletes a single file from a bucket (`204 No Content`, or `404 Not Found`).
 

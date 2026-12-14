@@ -17,7 +17,7 @@ Create a `docker-compose.yml` and ensure the host data directory is writable by 
 ```yaml
 services:
   psitransfer:
-    image: ghcr.io/antoanbg3/psitransfer:wizard
+    image: ghcr.io/antoanbg3/wizard-psitransfer:wizard
     container_name: psitransfer
     restart: unless-stopped
     init: true
@@ -57,7 +57,7 @@ docker run -d --name psitransfer \
   -e PSITRANSFER_ADMIN_PASS=replace-with-admin-password \
   -e PSITRANSFER_UPLOAD_PASS=replace-with-upload-password \
   -v "$PWD/data:/data" \
-  ghcr.io/antoanbg3/psitransfer:wizard
+  ghcr.io/antoanbg3/wizard-psitransfer:wizard
 ```
 
 ### From Source
@@ -65,7 +65,7 @@ docker run -d --name psitransfer \
 Requires Node.js 24 or newer.
 
 ```bash
-git clone https://github.com/AntoanBG3/psitransfer.git
+git clone -b wizard https://github.com/AntoanBG3/psitransfer.git
 cd psitransfer
 
 # Build the Vue frontend bundles
@@ -109,7 +109,7 @@ Upload a file with `curl -T` (returns the share URL as plain text, or JSON with 
 
 ```bash
 curl -T report.pdf \
-  -H "X-Upload-Pass: replace-with-upload-password" \
+  -H "X-Passwd: replace-with-upload-password" \
   -H "X-Retention: 86400" \
   -H "X-Bucket-Password: download-secret" \
   -H "Accept: application/json" \

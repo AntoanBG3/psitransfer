@@ -6,11 +6,11 @@ Technical overview of the `wizard` branch of [AntoanBG3/psitransfer](https://git
 
 ### Core Additions
 
-- **Admin bucket and file management** (upstream [#391](https://github.com/psi-4ward/psitransfer/pull/391)): Adds `DELETE /admin/:sid` and `DELETE /admin/:sid/:key`, open/copy share-link buttons, and per-file/per-bucket download counters persisted in metadata.
-- **Direct HTTP `PUT` upload API** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Streams `PUT /:filename` and `PUT /files/:filename` directly to storage with live byte-limit enforcement, `X-Retention`, `X-Bucket-Password`, `X-Comment`, `X-Sid`, `X-Lock`, `X-Upload-Pass`, `X-Invite-Token`, and JSON/plain-text output.
-- **Uploader self-delete links** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Issues a 24-byte random delete token on bucket creation (storing only its SHA-256 hash). `GET /delete/:sid/:token` renders a confirmation page so link previewers cannot trigger deletion; `POST` and `DELETE` execute removal.
+- **Admin bucket and file management** (upstream [#391](https://github.com/psi-4ward/psitransfer/pull/391)): Adds `DELETE /admin/:sid` and `DELETE /admin/:sid/:key`, open/copy share-link buttons, and per-file/per-bucket download counters persisted in metadata. Fork-only routes (`PUT` uploads, self-delete, invites, and admin deletion) live in `lib/wizardRoutes.js` to keep merges against upstream `lib/endpoints.js` clean.
+- **Direct HTTP `PUT` upload API** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Streams `PUT /:filename` and `PUT /files/:filename` directly to storage with live byte-limit enforcement, `X-Retention`, `X-Bucket-Password`, `X-Comment`, `X-Sid`, `X-Lock`, `X-Passwd`, `X-Invite-Token`, and JSON/plain-text output.
+- **Uploader self-delete links** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Issues a 24-byte random delete token on bucket creation (storing only its SHA-256 hash). `GET /delete/:sid/:token` renders a confirmation page (`public/pug/delete.pug`) so link previewers cannot trigger deletion; `POST` and `DELETE` execute removal.
 - **Upload invite links** (upstream [#392](https://github.com/psi-4ward/psitransfer/pull/392)): `lib/invites.js` persists revocable invite tokens in `<uploadDir>/.invites.json` with expiration, use limits, and optional per-invite `maxFileSize`, `maxBucketSize`, and `retention` caps.
-- **Spoken-friendly link names**: The upload page includes an optional Link Name field (`snimki-more` resolves at `/snimki-more`). Canonical bucket IDs strip hyphens, underscores, spaces, and case. Because human-chosen names can be guessed, the server requires a download password, caps retention at `one-time` or `<= 86400` seconds, reserves system routes (`admin`, `files`, `app`, `assets`, `delete`, `invites`), and requires matching the existing bucket password to join a taken name.
+- **Spoken-friendly link names**: The upload page includes an optional Link Name field (`snimki-more` is canonicalized and stored as `/snimkimore`, and visiting `/snimki-more` redirects to `/snimkimore`). Canonical bucket IDs strip hyphens, underscores, spaces, and case. Because human-chosen names can be guessed, the server requires a download password, caps retention at `one-time` or `<= 86400` seconds, reserves system routes (`admin`, `files`, `app`, `assets`, `config`, `lang`, `invites`, `delete`), and requires matching the existing bucket password to join a taken name.
 - **Unicode download passwords**: Non-ASCII passwords are sent UTF-8 base64-encoded in `x-download-pass-b64` so browser header restrictions never break decryption while keeping stored hashes backward-compatible.
 - **Preview and UI bug fixes** (upstream [#390](https://github.com/psi-4ward/psitransfer/pull/390), [#392](https://github.com/psi-4ward/psitransfer/pull/392)): Restricts text previews to real text/XML/JSON MIME types (fixing Office OpenXML `.docx`/`.xlsx`/`.pptx` misdetection), serves safe sandboxed `image/svg+xml` previews, parses bucket IDs from `document.location.pathname` (fixing query parameters and trailing slashes), hides archive buttons on single-file buckets, prevents password-manager autofill on `#bucketPassword`, fixes `baseUrl`/`uploadAppPath` path joining, fixes `/admin` `NaN` size totals, disambiguates duplicate folder-drop filenames, displays configured size limits, adds a `beforeunload` guard during active uploads, and adds an upload cancel button.
 - **Native `fs.promises`** (upstream [#389](https://github.com/psi-4ward/psitransfer/pull/389)): Removes the deprecated `fs-promise` package.
@@ -39,7 +39,7 @@ Measured against the stock upstream build (see `tests/integration/wizard-perf.te
 
 ## Win98 Theme
 
-- `public/assets/styles.css` maps the Bootstrap 3 classes used by upstream Vue components onto vendored [98.css](https://github.com/jdan/98.css) (`public/assets/98/`), preserving clean merges with upstream template updates.
+- `public/assets/styles.css` maps the Bootstrap 3 classes used by upstream Vue components onto vendored [98.css](https://github.com/jdan/98.css) (`public/assets/98/`), preserving clean merges with upstream template updates. Layout and typography use `rem` sizing with Tahoma (`0.875rem`) for crisp scaling on large and high-DPI displays.
 - `public/pug/` wraps each page in a single window (`partials/window.pug`) with a status bar and Help dialog (`partials/footer.pug`).
 - `vue-awesome` spin/flip keyframes are restated in `styles.css` because the webpack config strips component `<style>` blocks.
 
@@ -48,8 +48,9 @@ Measured against the stock upstream build (see `tests/integration/wizard-perf.te
 `.github/workflows/wizard.yml` runs on every push to `wizard`, weekly on Monday, and via `workflow_dispatch`:
 
 1. Fetches and merges `psi-4ward/psitransfer:master` into `wizard` (pushing clean merges back when permitted by `GITHUB_TOKEN`; merge conflicts fail the build for manual resolution).
-2. Runs the full backend test suite (`npm test`) and builds the frontend (`npm test && npm run build`) inside the multi-stage `Dockerfile`.
-3. Publishes `ghcr.io/antoanbg3/psitransfer:wizard` alongside an immutable rollback tag `ghcr.io/antoanbg3/psitransfer:<upstream-sha>-<fork-sha>`.
+2. Runs the backend unit and integration test suite (`npm test`) on the runner, then builds the multi-stage `Dockerfile` (which runs `npm test && npm run build` for the Vue frontend).
+3. Publishes `ghcr.io/antoanbg3/wizard-psitransfer:wizard` alongside an immutable rollback tag `ghcr.io/antoanbg3/wizard-psitransfer:<upstream-sha>-<fork-sha>`.
+4. Runs a `deploy` job on the self-hosted `wizard` runner to update `transfer.peychev.uk`, tagging the previous image as `rollback/psitransfer:pre-<tag>`, verifying `/robots.txt`, and rolling back automatically on failure.
 
 To resolve an upstream merge conflict locally:
 
