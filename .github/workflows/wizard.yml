@@ -151,4 +151,7 @@ jobs:
           fi
 
           echo "transfer.peychev.uk is live on ${TAG}"
+          if [ -x /usr/local/bin/homeserver-notify ]; then
+            /usr/local/bin/homeserver-notify "PsiTransfer deployed ($TAG)" "transfer.peychev.uk is live on ${TAG}." || true
+          fi
           docker image prune -f --filter "until=168h" > /dev/null 2>&1 || true
