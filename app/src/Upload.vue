@@ -70,23 +70,21 @@
             |
             a(:href='shareUrl') {{ shareUrl }}
           div.delete-link(v-if="deleteUrl")
-            span.delete-link-url
-              span.title {{ $root.lang.deleteLink }}:
-              |
-              a(:href='deleteUrl') {{ deleteUrl }}
+            span.delete-link-hint.text-muted {{ $root.lang.deleteLinkHint }}
             span.btn-group.delete-link-actions
               clipboard.btn.btn-xs.btn-default(
                 :value='deleteUrl',
-                :title="$root.lang.copyToClipboard",
+                :title="$root.lang.deleteLinkHint",
                 tabindex="0"
               )
+                template(slot="text") {{ $root.lang.copyDeleteLink }}
               button.btn.btn-xs.btn-danger(
                 type="button",
                 @click="deleteUpload()",
-                :title="$root.lang.deleteNow"
+                :title="$root.lang.deleteUpload"
               )
                 icon.fa-fw(name="trash-alt")
-                |  {{ $root.lang.deleteNow }}
+                |  {{ $root.lang.deleteUpload }}
       .row.overall-process(v-show="state === 'uploading'")
         .col-xs-12
           icon.pull-left(name="spinner", scale="2", spin="")

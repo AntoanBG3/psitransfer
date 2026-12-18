@@ -564,24 +564,25 @@ td.file-icon { width: 4rem; text-align: center; color: var(--sel); }
 
 /* ---------- upload page ---------- */
 
-.upload-app .share-link,
-.upload-app .delete-link {
+.upload-app .share-link {
   margin-top: 0.55rem;
   background: var(--field);
   box-shadow: var(--sunken);
   padding: 0.45rem 0.55rem;
   word-break: break-all;
 }
-.upload-app .share-link .title,
-.upload-app .delete-link .title { font-weight: bold; margin-right: 0.3rem; }
+.upload-app .share-link .title { font-weight: bold; margin-right: 0.3rem; }
 .upload-app .delete-link {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem 0.55rem;
+  margin-top: 0.55rem;
+  font-size: 0.8rem;
 }
-.upload-app .delete-link-url { flex: 1 1 18rem; min-width: 0; }
+.upload-app .delete-link-hint { flex: 1 1 14rem; min-width: 0; }
 .upload-app .delete-link-actions { flex: none; margin-left: auto; }
+.upload-app .delete-link-actions .btn { font-size: 0.8rem; }
 .upload-app .overall-process .col-xs-12 { flex-direction: row; align-items: center; gap: 0.55rem; }
 .upload-app .overall-process .col-xs-12 > .fa-icon { float: none !important; margin: 0 !important; flex: none; }
 .upload-app .overall-process .btn { flex: none; }
