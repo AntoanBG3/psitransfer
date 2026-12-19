@@ -13,7 +13,7 @@ const assert = require('node:assert');
 const express = require('express');
 const config = require('../../config');
 const { accessLog, safeUrl } = require('../../lib/accessLog');
-const { ref } = require('../../lib/logger');
+const { ref, addressRef } = require('../../lib/logger');
 const app = require('../../lib/endpoints');
 
 after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
@@ -82,12 +82,20 @@ test('nothing slips through in unusual spellings', () => {
 test('the server writes no link, token or referrer path', async () => {
   const out = await printed(app, [
     ['/abc123'], ['/abc123.json'], ['/files/abc123++SECRET'], ['/delete/abc123/SECRET'], ['/?invite=SECRET'],
-    ['/invites/SECRET', { method: 'DELETE' }], ['/files/SECRET.txt', { method: 'PUT', body: 'x' }], ['/robots.txt'],
+    ['/invites/SECRET', { method: 'DELETE' }], ['/files/SECRET.txt', { method: 'PUT', body: 'x' }], ['/config.json'],
   ]);
-  assert.match(out, /GET \/robots\.txt 200 /);
+  assert.match(out, new RegExp(`GET /config\\.json 200 [\\d.]+ ${ addressRef('127.0.0.1') }\n`));
   assert.match(out, new RegExp(`GET /\\[${ ref('abc123') }\\] 404 `));
   assert.strictEqual(out.split('\n').filter(l => /(GET|PUT|DELETE) \//.test(l)).length, 8);
-  assert.doesNotMatch(out, /abc123|SECRET/);
+  assert.doesNotMatch(out, /abc123|SECRET|127\.0\.0\.1/);
+});
+
+test('health checks are left out unless they fail', async () => {
+  assert.strictEqual(await printed(app, [['/robots.txt'], ['/robots.txt?x=1'], ['/robots.txt', { method: 'HEAD' }]]), '');
+  const broken = express().use(accessLog(config), (req, res) => res.status(503).end());
+  assert.match(await printed(broken, [['/robots.txt']]), /GET \/robots\.txt 503 /);
+  const below = express().use(accessLog({ ...config, baseUrl: '/share/', uploadAppPath: '/share/' }), (req, res) => res.end());
+  assert.strictEqual((await printed(below, [['/share/robots.txt'], ['/robots.txt']])).split('\n').length - 1, 1);
 });
 
 test('predefined formats are covered too', async () => {
@@ -95,6 +103,6 @@ test('predefined formats are covered too', async () => {
     const handler = express().use(accessLog({ ...config, accessLog: format }), (req, res) => res.end());
     const out = await printed(handler, [['/delete/abc123/SECRET', { headers: { referer: 'https://host.example/abc123?SECRET' } }]]);
     assert.match(out, /GET \/delete\/\[/, format);
-    assert.doesNotMatch(out, /abc123|SECRET/, format);
+    assert.doesNotMatch(out, /abc123|SECRET|127\.0\.0\.1/, format);
   }
 });

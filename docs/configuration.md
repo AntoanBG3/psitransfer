@@ -27,7 +27,7 @@ node app.js
 
 - **Booleans** (`requireBucketPassword`, `disableQrCode`, `dailyTotals`): Accepts `true`/`1` and `false`/`0` (case-insensitive).
 - **Disableable fields** (`adminPass`, `uploadPass`, `sslKeyFile`, `sslCertFile`, `accessLog`, `forceHttps`, `port`, `sslPort`): Setting the string `false` disables the feature.
-- **Reverse proxy (`trustProxy`)**: Accepts `true`, `false`, an integer hop count (e.g., `1`), or an IP/CIDR/subnet list (e.g., `loopback` or `10.0.0.2`). Configure this behind Nginx, Caddy, or a tunnel so logs and per-IP auth rate limiting use the real client address.
+- **Reverse proxy (`trustProxy`)**: Accepts `true`, `false`, an integer hop count (e.g., `1`), or an IP/CIDR/subnet list (e.g., `loopback` or `10.0.0.2`). Configure this behind Nginx, Caddy, or a tunnel so per-IP auth rate limiting and the address hashes in the logs are based on the real client address.
 - **JSON objects** (`retentions`, `fileUploadedWebhook`, `fileDownloadedWebhook`): Parsed via `JSON.parse`. Because the default webhook values are `null` (`typeof null === 'object'`), wrap webhook URLs in JSON quotes when passing them through environment variables:
 
 ```bash
@@ -88,7 +88,7 @@ Besides the access log, the server writes one line per event to stdout: time, le
 
 ```text
 2026-12-19T09:30:12.114Z info upload.completed req=5f0c2a91 via=tus transfer=3be1c07a52 file=90d4f1a6ce bytes=1048576 ms=2311
-2026-12-19T09:31:40.870Z warn auth.failed req=c19e07d4 scope=admin reason=wrong_password ip=203.0.113.7
+2026-12-19T09:31:40.870Z warn auth.failed req=c19e07d4 scope=admin reason=wrong_password ip=c27a90b4e1
 ```
 
 | Events | Meaning |
@@ -102,7 +102,8 @@ Besides the access log, the server writes one line per event to stdout: time, le
 
 - `req` is the same on all lines of one request.
 - `transfer`, `file`, and `invite` are short keyed hashes, never the id or token itself, because a transfer id works like a key. The same transfer keeps the same hash; the secret key for it is in `<uploadDir>/.log-key`. Passwords, tokens, and file names are not logged.
-- The access log writes fixed paths such as `/admin` as they are. Everything else in a path is replaced with its hash in brackets (`GET /files/[3be1c07a52]`, the same hash as `transfer`), query strings are left out, and a referrer is cut to its origin.
+- `ip`, and the address at the end of an access log line, is the same kind of hash: it shows which requests came from one address, not which address that was.
+- The access log writes fixed paths such as `/admin` as they are. Everything else in a path is replaced with its hash in brackets (`GET /files/[3be1c07a52]`, the same hash as `transfer`), query strings are left out, and a referrer is cut to its origin. Successful requests for `/robots.txt` are left out, because health checks and monitors ask for it all day.
 - Repeated `auth.*` and `storage.error` lines are written once and then summed up every minute (`repeated=17`), and at most 60 different ones per minute are told apart.
 
 ## Daily Totals

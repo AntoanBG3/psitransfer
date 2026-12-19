@@ -123,7 +123,7 @@ beforeEach(() => {
   lines.length = 0;
 });
 
-test('failed sign-ins are logged with scope, reason and address, and counted', async () => {
+test('failed sign-ins are logged with scope, reason and the hash of the address, and counted', async () => {
   const before = totals();
   const { deleteToken } = await upload('aa0000000001', Buffer.from('x'), { password: 'bucket-secret' });
   await upload('mylink', Buffer.from('x'), { password: 'bucket-secret' });
@@ -141,7 +141,8 @@ test('failed sign-ins are logged with scope, reason and address, and counted', a
   for (const [scope, reason, status, send] of attempts) {
     const ip = newIp();
     assert.strictEqual((await send({ 'x-forwarded-for': ip })).status, status, `${ scope } ${ reason }`);
-    const line = await logged('auth.failed', l => l.ip === ip);
+    const line = await logged('auth.failed', l => l.ip === logger.addressRef(ip));
+    assert.ok(!lines.join('\n').includes(ip), ip);
     assert.deepStrictEqual([line.level, line.scope, line.reason], ['warn', scope, reason]);
     assert.match(line.req, /^[0-9a-f]{8}$/);
   }
@@ -165,7 +166,7 @@ test('a scanner is rate limited without flooding the log, and fully counted', as
   assert.strictEqual(lines.length, 2, lines.join('\n'));
   assert.strictEqual(parse(lines[0]).event, 'auth.failed');
   const limited = parse(lines[1]);
-  assert.deepStrictEqual([limited.event, limited.scope, limited.ip], ['auth.rate_limited', 'admin', ip['x-forwarded-for']]);
+  assert.deepStrictEqual([limited.event, limited.scope, limited.ip], ['auth.rate_limited', 'admin', logger.addressRef(ip['x-forwarded-for'])]);
   logger.endLimitWindow();
   assert.strictEqual(parse(lines[2]).repeated, '9');
   assert.strictEqual(parse(lines[3]).repeated, '29');
@@ -187,7 +188,7 @@ test('client input cannot forge a log line', async () => {
   await request('GET', '/admin/data.json', { 'x-passwd': 'nope', 'x-forwarded-for': `1.1.1.1" scope=forged ${ fake }` });
   const line = await logged('auth.failed');
   assert.strictEqual(line.scope, 'admin');
-  assert.strictEqual(line.ip, `1.1.1.1" scope=forged ${ fake }`);
+  assert.strictEqual(line.ip, logger.addressRef(`1.1.1.1" scope=forged ${ fake }`));
   const raw = lines.join('\n').split('\n');
   assert.ok(!raw.some(l => l.startsWith('2026-01-01')), raw.join('\n'));
   assert.ok(!raw.some(l => (parse(l) || {}).by === 'forged'));

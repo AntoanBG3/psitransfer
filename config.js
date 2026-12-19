@@ -21,7 +21,7 @@ const config = {
   // can be true or a specific url like https://example.com:8443
   // keep empty to disable
   "forceHttps": '',
-  // Use trust proxy to show real IP on logs when reverse proxy are used
+  // Use trust proxy to tell visitors apart (logs, rate limits) when reverse proxy are used
   // see https://expressjs.com/en/guide/behind-proxies.html for options
   "trustProxy": '',
   // retention options in seconds:label
@@ -51,7 +51,7 @@ const config = {
   "maxPreviewSize": Math.pow(2, 20) * 2, // 2MB
   "mailTemplate": 'mailto:?subject=File Transfer&body=You can download the files here: %%URL%%',
   // see https://github.com/expressjs/morgan
-  // ids and tokens in :url are replaced with short hashes, see lib/accessLog.js
+  // ids and tokens in :url and the address in :remote-addr are replaced with short hashes, see lib/accessLog.js
   // set to false to disable logging
   "accessLog": ':date[iso] :method :url :status :response-time :remote-addr',
   // event webhooks
