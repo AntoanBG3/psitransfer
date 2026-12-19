@@ -4,10 +4,15 @@ name: wizard image
 # upstream psi-4ward/psitransfer master merged into this branch (Win98 theme).
 # Runs weekly so upstream fixes arrive without a manual merge. A merge conflict
 # fails the run; resolve it locally with `git merge upstream/master` and push.
+# Only runs on the wizard branch push the merge, publish and deploy. A manual run on
+# another branch tests and builds that branch merged with upstream, and stops there.
 
 on:
   push:
     branches: [wizard]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   schedule:
     - cron: "41 3 * * 1"
   workflow_dispatch:
@@ -34,6 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Merge upstream
         id: merge
@@ -49,9 +55,7 @@ jobs:
           fi
           if [ "$(git rev-parse HEAD)" != "$before" ]; then
             echo "merged upstream $(git rev-parse --short FETCH_HEAD)"
-            # GITHUB_TOKEN may not push commits that touch .github/workflows, so the
-            # image is built from the merge either way and the branch catches up later
-            git push origin HEAD:wizard || echo "::warning::could not push the merge to wizard; run git merge upstream/master locally and push"
+            echo "merged=true" >> "$GITHUB_OUTPUT"
           fi
           echo "upstream=$(git rev-parse --short FETCH_HEAD)" >> "$GITHUB_OUTPUT"
 
@@ -69,13 +73,34 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # the image build also runs the frontend tests
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Push tested upstream merge
+        if: github.ref == 'refs/heads/wizard' && steps.merge.outputs.merged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GITHUB_TOKEN may not push commits that touch .github/workflows, so the
+          # image is published either way and the branch catches up later
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/wizard \
+            || echo "::warning::could not push the merge to wizard; run git merge upstream/master locally and push"
+
       - uses: docker/login-action@v3
+        if: github.ref == 'refs/heads/wizard'
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      - name: Publish image
+        if: github.ref == 'refs/heads/wizard'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -89,11 +114,11 @@ jobs:
             org.opencontainers.image.description=PsiTransfer (upstream ${{ env.UPSTREAM_REF }}) with a Win98 theme
             org.opencontainers.image.licenses=BSD-2-Clause
           cache-from: type=gha
-          cache-to: type=gha,mode=max
 
   deploy:
     name: Deploy to wizard
     needs: image
+    if: github.ref == 'refs/heads/wizard'
     runs-on: [self-hosted, wizard]
     timeout-minutes: 10
     concurrency:
