@@ -101,7 +101,8 @@ Besides the access log, the server writes one line per event to stdout: time, le
 | `storage.error`, `request.failed`, `webhook.failed`, `totals.write_failed` | Faults, with the error code as `cause` |
 
 - `req` is the same on all lines of one request.
-- `transfer`, `file`, and `invite` are short keyed hashes, never the id or token itself, because a transfer id works like a key. The same transfer keeps the same hash; the secret key for it is in `<uploadDir>/.log-key`. Passwords, tokens, and file names are not logged. The access log is separate and does contain full URLs.
+- `transfer`, `file`, and `invite` are short keyed hashes, never the id or token itself, because a transfer id works like a key. The same transfer keeps the same hash; the secret key for it is in `<uploadDir>/.log-key`. Passwords, tokens, and file names are not logged.
+- The access log writes fixed paths such as `/admin` as they are. Everything else in a path is replaced with its hash in brackets (`GET /files/[3be1c07a52]`, the same hash as `transfer`), query strings are left out, and a referrer is cut to its origin.
 - Repeated `auth.*` and `storage.error` lines are written once and then summed up every minute (`repeated=17`), and at most 60 different ones per minute are told apart.
 
 ## Daily Totals

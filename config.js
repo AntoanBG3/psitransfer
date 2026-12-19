@@ -51,6 +51,7 @@ const config = {
   "maxPreviewSize": Math.pow(2, 20) * 2, // 2MB
   "mailTemplate": 'mailto:?subject=File Transfer&body=You can download the files here: %%URL%%',
   // see https://github.com/expressjs/morgan
+  // ids and tokens in :url are replaced with short hashes, see lib/accessLog.js
   // set to false to disable logging
   "accessLog": ':date[iso] :method :url :status :response-time :remote-addr',
   // event webhooks
