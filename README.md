@@ -12,12 +12,13 @@ This is a maintained public fork of [psi-4ward/psitransfer](https://github.com/p
 
 ### Docker Compose
 
-Create a `docker-compose.yml` and ensure the host data directory is writable by UID `1000` (`node` inside the container):
+Create a `docker-compose.yml` (Docker builds the image from this repository) and ensure the host data directory is writable by UID `1000` (`node` inside the container):
 
 ```yaml
 services:
   psitransfer:
-    image: ghcr.io/antoanbg3/wizard-psitransfer:wizard
+    image: wizard-psitransfer
+    build: https://github.com/AntoanBG3/wizard-psitransfer.git#main
     container_name: psitransfer
     restart: unless-stopped
     init: true
@@ -46,18 +47,21 @@ mkdir -p data && sudo chown -R 1000:1000 data
 docker compose up -d
 ```
 
+The first start builds the image, which takes a few minutes. To update later, run `docker compose build --pull && docker compose up -d`.
+
 The upload interface is available at `http://localhost:3000/` and the admin panel at `http://localhost:3000/admin`.
 
 ### Docker Run
 
 ```bash
 mkdir -p data && sudo chown -R 1000:1000 data
+docker build -t wizard-psitransfer https://github.com/AntoanBG3/wizard-psitransfer.git#main
 docker run -d --name psitransfer \
   -p 3000:3000 \
   -e PSITRANSFER_ADMIN_PASS=replace-with-admin-password \
   -e PSITRANSFER_UPLOAD_PASS=replace-with-upload-password \
   -v "$PWD/data:/data" \
-  ghcr.io/antoanbg3/wizard-psitransfer:wizard
+  wizard-psitransfer
 ```
 
 ### From Source
