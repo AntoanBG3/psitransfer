@@ -25,7 +25,7 @@ node app.js
 
 ### Parsing Rules
 
-- **Booleans** (`requireBucketPassword`, `disableQrCode`): Accepts `true`/`1` and `false`/`0` (case-insensitive).
+- **Booleans** (`requireBucketPassword`, `disableQrCode`, `dailyTotals`): Accepts `true`/`1` and `false`/`0` (case-insensitive).
 - **Disableable fields** (`adminPass`, `uploadPass`, `sslKeyFile`, `sslCertFile`, `accessLog`, `forceHttps`, `port`, `sslPort`): Setting the string `false` disables the feature.
 - **Reverse proxy (`trustProxy`)**: Accepts `true`, `false`, an integer hop count (e.g., `1`), or an IP/CIDR/subnet list (e.g., `loopback` or `10.0.0.2`). Configure this behind Nginx, Caddy, or a tunnel so logs and per-IP auth rate limiting use the real client address.
 - **JSON objects** (`retentions`, `fileUploadedWebhook`, `fileDownloadedWebhook`): Parsed via `JSON.parse`. Because the default webhook values are `null` (`typeof null === 'object'`), wrap webhook URLs in JSON quotes when passing them through environment variables:
@@ -81,3 +81,38 @@ Fired on completed file and archive downloads (`fileDownloaded` and `archiveDown
   "date": 1733500099415
 }
 ```
+
+## Event Log
+
+Besides the access log, the server writes one line per event to stdout: time, level, event name, and `key=value` fields. Values that are not plain words are quoted JSON strings, so client input cannot break or forge a line.
+
+```text
+2026-12-19T09:30:12.114Z info upload.completed req=5f0c2a91 via=tus transfer=3be1c07a52 file=90d4f1a6ce bytes=1048576 ms=2311
+2026-12-19T09:31:40.870Z warn auth.failed req=c19e07d4 scope=admin reason=wrong_password ip=203.0.113.7
+```
+
+| Events | Meaning |
+|---|---|
+| `auth.failed`, `auth.rate_limited` | Wrong password, invite, or delete token; `scope` is `upload`, `admin`, `download`, `link_name`, or `delete` |
+| `upload.started`, `.completed`, `.aborted`, `.failed`, `.chunk_refused` | Uploads by Tus (`via=tus`) and `PUT` (`via=put`). An aborted Tus upload can be resumed and completed later; a refused chunk is retried by the client |
+| `download.completed`, `.aborted`, `.failed` | Single files and archives (`archive=zip` or `tar.gz`). Each range request is a download of its own, as in the download counter |
+| `invite.created`, `.reserved`, `.used`, `.released`, `.expired`, `.revoked` | An expired invite is noticed, and logged, the next time invites are looked up |
+| `transfer.deleted`, `transfer.expired`, `transfer.expiry_failed` | Deletion by uploader or admin, and cleanup |
+| `storage.error`, `request.failed`, `webhook.failed`, `totals.write_failed` | Faults, with the error code as `cause` |
+
+- `req` is the same on all lines of one request.
+- `transfer`, `file`, and `invite` are short keyed hashes, never the id or token itself, because a transfer id works like a key. The same transfer keeps the same hash; the secret key for it is in `<uploadDir>/.log-key`. Passwords, tokens, and file names are not logged. The access log is separate and does contain full URLs.
+- Repeated `auth.*` and `storage.error` lines are written once and then summed up every minute (`repeated=17`), and at most 60 different ones per minute are told apart.
+
+## Daily Totals
+
+With `dailyTotals` on (the default), anonymous totals per UTC day are kept in `<uploadDir>/.daily-totals.json`: uploads, downloads, their bytes, aborted and failed transfers, failed sign-ins, rate limits, files deleted and expired, and storage errors by code. No ids, names, addresses, or tokens are stored. Days older than `dailyTotalsDays` are dropped. Switching the totals off leaves an existing file in place.
+
+```bash
+node cli.js totals        # the last 7 days
+node cli.js totals 30     # the last 30 days
+node cli.js totals 30 --json
+docker exec psitransfer node cli.js totals
+```
+
+Counts are written about ten seconds after a transfer, when the disk is woken for a visitor, and on shutdown. Failed sign-ins and rate limits alone do not wake a sleeping disk and can be up to a day late. Counts not yet written are lost if the process is killed.

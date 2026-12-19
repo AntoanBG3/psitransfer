@@ -7,7 +7,7 @@ Prebuilt `linux/amd64` images are published to GitHub Container Registry from th
 
 ## Volume Permissions
 
-The container runs as the unprivileged `node` user (UID `1000`, GID `1000`) and stores uploaded files, bucket metadata, and `.invites.json` under `/data`. Ensure the host mount is owned by `1000:1000`:
+The container runs as the unprivileged `node` user (UID `1000`, GID `1000`) and stores uploaded files, bucket metadata, `.invites.json`, `.daily-totals.json`, and `.log-key` under `/data`. Ensure the host mount is owned by `1000:1000`:
 
 ```bash
 mkdir -p data

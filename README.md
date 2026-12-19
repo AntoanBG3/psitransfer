@@ -158,8 +158,10 @@ Every setting in [config.js](config.js) can be overridden with a `PSITRANSFER_`-
 | `PSITRANSFER_BASE_URL` | `/` | Sub-path prefix when serving behind a reverse proxy |
 | `PSITRANSFER_UPLOAD_APP_PATH` | `/` | Custom upload page sub-path beneath `baseUrl` |
 | `PSITRANSFER_DISABLE_QR_CODE` | `false` | Hide the QR code share button |
+| `PSITRANSFER_DAILY_TOTALS` | `true` | Keep anonymous totals per day in `<uploadDir>/.daily-totals.json` (`false` disables) |
+| `PSITRANSFER_DAILY_TOTALS_DAYS` | `400` | Number of days of totals to keep |
 
-See [docs/configuration.md](docs/configuration.md) for webhooks, SSL, and reverse proxy setup.
+See [docs/configuration.md](docs/configuration.md) for webhooks, SSL, reverse proxy setup, the event log, and daily totals.
 
 ## Documentation
 

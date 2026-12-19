@@ -66,6 +66,10 @@ const config = {
   "plugins": ['file-downloaded-webhook', 'file-uploaded-webhook'],
   // Disable the QR code button for download url sharing, set to true to disable
   "disableQrCode": false,
+  // wizard: anonymous totals per day in <uploadDir>/.daily-totals.json, set to false to disable
+  "dailyTotals": true,
+  // how many days of them are kept
+  "dailyTotalsDays": 400,
 };
 
 // Load NODE_ENV specific config
@@ -75,7 +79,7 @@ if (process.env.NODE_ENV && fs.existsSync(envConfFile)) {
 }
 
 // Load config from ENV VARS
-const BOOL_KEYS = new Set(['requireBucketPassword', 'disableQrCode']);
+const BOOL_KEYS = new Set(['requireBucketPassword', 'disableQrCode', 'dailyTotals']);
 const FALSE_DISABLES_KEYS = new Set([
   'adminPass',
   'uploadPass',
