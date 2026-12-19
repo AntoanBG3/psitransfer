@@ -155,7 +155,7 @@ Enabled when `PSITRANSFER_ADMIN_PASS` is configured. All requests require `X-Pas
 
 - `GET /:sid` — Renders the download page (inlining the file list for public buckets or the password prompt for protected buckets).
 - `GET /:sid.json` — Returns bucket metadata (`items`, `archiveToken`, `config`). Protected buckets require `X-Download-Pass` (ASCII) or `X-Download-Pass-B64` (base64 UTF-8).
-- `GET /files/:sid++:key` — Downloads a single file (supports HTTP `Range` requests for resuming).
+- `GET /files/:sid++:key` — Downloads a single file (supports HTTP `Range` requests for resuming). Returns `404` for a missing file and `500` for a storage fault.
 - `GET /files/:sid++:archiveToken.zip` — Streams all files in the bucket as a ZIP archive.
 - `GET /files/:sid++:archiveToken.tar.gz` — Streams all files in the bucket as a `.tar.gz` archive.
 
