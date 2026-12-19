@@ -1,6 +1,6 @@
 # Docker Deployment
 
-Prebuilt `linux/amd64` images are published to GitHub Container Registry from the `wizard` branch:
+Prebuilt `linux/amd64` images are published to GitHub Container Registry from the `main` branch:
 
 - `ghcr.io/antoanbg3/wizard-psitransfer:wizard` — latest tested build (updated on every push and weekly on Monday)
 - `ghcr.io/antoanbg3/wizard-psitransfer:<upstream-sha>-<fork-sha>` — immutable tag for pinning or rollbacks

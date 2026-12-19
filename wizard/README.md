@@ -1,6 +1,6 @@
-# wizard branch notes
+# Fork notes
 
-Technical overview of the `wizard` branch of [AntoanBG3/psitransfer](https://github.com/AntoanBG3/psitransfer), a maintained fork of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer). The branch is designed to keep merging upstream `master` cleanly while shipping a Windows 98 interface, security hardening, performance improvements, and community-requested features.
+Technical overview of the `main` branch of [AntoanBG3/psitransfer](https://github.com/AntoanBG3/psitransfer), a maintained fork of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer). The branch is designed to keep merging upstream `master` cleanly while shipping a Windows 98 interface, security hardening, performance improvements, and community-requested features.
 
 ## Features and Fixes
 
@@ -45,11 +45,11 @@ Measured against the stock upstream build (see `tests/integration/wizard-perf.te
 
 ## Docker Image and CI Workflow
 
-`.github/workflows/wizard.yml` runs on every push to `wizard`, weekly on Monday, and via `workflow_dispatch`. Pushes that only change Markdown files or `docs/` are skipped. A manual run on another branch stops after step 2, so it can be used to check a branch without deploying it.
+`.github/workflows/wizard.yml` runs on every push to `main`, weekly on Monday, and via `workflow_dispatch`. A manual run on another branch stops after step 2, so it can be used to check a branch without deploying it.
 
 1. Fetches and merges `psi-4ward/psitransfer:master`. Merge conflicts fail the build for manual resolution.
 2. Runs the backend unit and integration test suite (`npm test`) on the runner, then builds the multi-stage `Dockerfile` (which runs `npm test && npm run build` for the Vue frontend).
-3. Pushes the tested upstream merge back to `wizard` when `GITHUB_TOKEN` permits it, then publishes `ghcr.io/antoanbg3/wizard-psitransfer:wizard` alongside an immutable rollback tag `ghcr.io/antoanbg3/wizard-psitransfer:<upstream-sha>-<fork-sha>`.
+3. Pushes the tested upstream merge back to `main` when `GITHUB_TOKEN` permits it, then publishes `ghcr.io/antoanbg3/wizard-psitransfer:wizard` alongside an immutable rollback tag `ghcr.io/antoanbg3/wizard-psitransfer:<upstream-sha>-<fork-sha>`.
 4. Runs a `deploy` job on the self-hosted `wizard` runner to update `transfer.peychev.uk`, tagging the previous image as `rollback/psitransfer:pre-<tag>`, verifying `/robots.txt`, and rolling back automatically on failure.
 
 To resolve an upstream merge conflict locally:

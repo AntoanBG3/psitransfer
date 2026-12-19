@@ -6,7 +6,7 @@ Account-free, self-hosted file sharing with resumable uploads, streaming `curl -
 [![License: BSD-2-Clause](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 [![Node.js >= 24](https://img.shields.io/badge/node-%3E%3D24-339933.svg)](package.json)
 
-This is a maintained public fork of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer). The `wizard` branch automatically merges upstream `master` weekly, runs the full unit and integration test suite, and publishes multi-stage Alpine Docker images to GitHub Container Registry. On top of upstream PsiTransfer, it adds community-requested management and API features, broad security hardening, archive and asset performance optimizations, and a lightweight `98.css` interface.
+This is a maintained public fork of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer). The `main` branch automatically merges upstream `master` weekly, runs the full unit and integration test suite, and publishes multi-stage Alpine Docker images to GitHub Container Registry. On top of upstream PsiTransfer, it adds community-requested management and API features, broad security hardening, archive and asset performance optimizations, and a lightweight `98.css` interface.
 
 ## Quickstart
 

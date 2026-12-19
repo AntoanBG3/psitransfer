@@ -4,15 +4,12 @@ name: wizard image
 # upstream psi-4ward/psitransfer master merged into this branch (Win98 theme).
 # Runs weekly so upstream fixes arrive without a manual merge. A merge conflict
 # fails the run; resolve it locally with `git merge upstream/master` and push.
-# Only runs on the wizard branch push the merge, publish and deploy. A manual run on
+# Only runs on the main branch push the merge, publish and deploy. A manual run on
 # another branch tests and builds that branch merged with upstream, and stops there.
 
 on:
   push:
-    branches: [wizard]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
+    branches: [main]
   schedule:
     - cron: "41 3 * * 1"
   workflow_dispatch:
@@ -50,7 +47,7 @@ jobs:
           before=$(git rev-parse HEAD)
           if ! git merge --no-edit FETCH_HEAD; then
             git merge --abort
-            echo "::error::upstream $UPSTREAM_REF no longer merges cleanly into wizard"
+            echo "::error::upstream $UPSTREAM_REF no longer merges cleanly into main"
             exit 1
           fi
           if [ "$(git rev-parse HEAD)" != "$before" ]; then
@@ -83,24 +80,24 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Push tested upstream merge
-        if: github.ref == 'refs/heads/wizard' && steps.merge.outputs.merged == 'true'
+        if: github.ref == 'refs/heads/main' && steps.merge.outputs.merged == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # GITHUB_TOKEN may not push commits that touch .github/workflows, so the
           # image is published either way and the branch catches up later
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/wizard \
-            || echo "::warning::could not push the merge to wizard; run git merge upstream/master locally and push"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/main \
+            || echo "::warning::could not push the merge to main; run git merge upstream/master locally and push"
 
       - uses: docker/login-action@v3
-        if: github.ref == 'refs/heads/wizard'
+        if: github.ref == 'refs/heads/main'
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish image
-        if: github.ref == 'refs/heads/wizard'
+        if: github.ref == 'refs/heads/main'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -118,7 +115,7 @@ jobs:
   deploy:
     name: Deploy to wizard
     needs: image
-    if: github.ref == 'refs/heads/wizard'
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, wizard]
     timeout-minutes: 10
     concurrency:
