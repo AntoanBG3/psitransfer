@@ -89,3 +89,12 @@ test('JSON-typed nullable env vars still parse numbers and JSON strings', () => 
   assert.strictEqual(cfg.fileUploadedWebhook, 'http://example.invalid/hook');
   assert.strictEqual(cfg.adminPass, 'real-secret');
 });
+
+test('daily totals are on by default, can be switched off and limited in days', () => {
+  const defaults = loadConfigWithEnv({});
+  assert.strictEqual(defaults.dailyTotals, true);
+  assert.strictEqual(defaults.dailyTotalsDays, 400);
+  const off = loadConfigWithEnv({ PSITRANSFER_DAILY_TOTALS: 'false', PSITRANSFER_DAILY_TOTALS_DAYS: '30' });
+  assert.strictEqual(off.dailyTotals, false);
+  assert.strictEqual(off.dailyTotalsDays, 30);
+});
