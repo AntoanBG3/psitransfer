@@ -1,6 +1,6 @@
 # Fork notes
 
-Technical overview of the `main` branch of [AntoanBG3/psitransfer](https://github.com/AntoanBG3/psitransfer), a maintained fork of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer). The branch is designed to keep merging upstream `master` cleanly while shipping a Windows 98 interface, security hardening, performance improvements, and community-requested features.
+Technical overview of the `main` branch of [AntoanBG3/wizard-psitransfer](https://github.com/AntoanBG3/wizard-psitransfer), a maintained fork of [psi-4ward/psitransfer](https://github.com/psi-4ward/psitransfer). The branch is designed to keep merging upstream `master` cleanly while shipping a Windows 98 interface, security hardening, performance improvements, and community-requested features.
 
 ## Features and Fixes
 

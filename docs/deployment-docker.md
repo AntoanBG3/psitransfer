@@ -61,4 +61,4 @@ docker compose pull
 docker compose up -d
 ```
 
-To roll back, replace `:wizard` with an earlier `<upstream-sha>-<fork-sha>` image tag from the [GitHub Packages list](https://github.com/AntoanBG3/psitransfer/pkgs/container/wizard-psitransfer) and re-run `docker compose pull && docker compose up -d`.
+To roll back, replace `:wizard` with an earlier `<upstream-sha>-<fork-sha>` image tag from the [GitHub Packages list](https://github.com/AntoanBG3/wizard-psitransfer/pkgs/container/wizard-psitransfer) and re-run `docker compose pull && docker compose up -d`.

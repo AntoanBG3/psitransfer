@@ -8,7 +8,7 @@ To run PsiTransfer directly on Linux without Docker, install Node.js 24 or newer
 sudo mkdir -p /opt/psitransfer /var/lib/psitransfer
 sudo useradd --system --home-dir /opt/psitransfer --shell /usr/sbin/nologin psitransfer
 
-git clone -b wizard https://github.com/AntoanBG3/psitransfer.git /tmp/psitransfer
+git clone https://github.com/AntoanBG3/wizard-psitransfer.git /tmp/psitransfer
 sudo cp -a /tmp/psitransfer/. /opt/psitransfer/
 rm -rf /tmp/psitransfer
 

@@ -2,7 +2,7 @@
 
 Account-free, self-hosted file sharing with resumable uploads, streaming `curl -T` uploads, one-time upload invites, admin deletion, and a fast Windows 98 UI.
 
-[![wizard image](https://github.com/AntoanBG3/psitransfer/actions/workflows/wizard.yml/badge.svg)](https://github.com/AntoanBG3/psitransfer/actions/workflows/wizard.yml)
+[![wizard image](https://github.com/AntoanBG3/wizard-psitransfer/actions/workflows/wizard.yml/badge.svg)](https://github.com/AntoanBG3/wizard-psitransfer/actions/workflows/wizard.yml)
 [![License: BSD-2-Clause](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 [![Node.js >= 24](https://img.shields.io/badge/node-%3E%3D24-339933.svg)](package.json)
 
@@ -65,8 +65,8 @@ docker run -d --name psitransfer \
 Requires Node.js 24 or newer.
 
 ```bash
-git clone -b wizard https://github.com/AntoanBG3/psitransfer.git
-cd psitransfer
+git clone https://github.com/AntoanBG3/wizard-psitransfer.git
+cd wizard-psitransfer
 
 # Build the Vue frontend bundles
 cd app && npm ci && npm run build && cd ..
