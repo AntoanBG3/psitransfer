@@ -53,6 +53,8 @@ Measured against the stock upstream build (see `tests/integration/wizard-perf.te
 3. Pushes the tested upstream merge back to `main` when `GITHUB_TOKEN` permits it, then publishes `ghcr.io/antoanbg3/wizard-psitransfer:wizard` alongside an immutable rollback tag `ghcr.io/antoanbg3/wizard-psitransfer:<upstream-sha>-<fork-sha>`.
 4. Runs a `deploy` job on the self-hosted `wizard` runner to update `transfer.peychev.uk`, tagging the previous image as `rollback/psitransfer:pre-<tag>`, verifying `/robots.txt`, and rolling back automatically on failure.
 
+`ci.yaml` runs the backend and frontend tests on pull requests and on pushes to `main`. Upstream's `build_release.yaml` publishes to upstream's npm package and Docker Hub on version tags, so it is disabled in this repository's Actions settings. The file stays because deleting it would cause conflicts when upstream changes it.
+
 To resolve an upstream merge conflict locally:
 
 ```bash
