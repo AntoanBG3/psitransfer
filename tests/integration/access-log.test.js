@@ -46,12 +46,16 @@ async function printed(handler, requests) {
 }
 
 test('fixed paths stay readable, without their query', () => {
-  for (const p of ['/', '/admin', '/admin/data.json', '/config.json', '/lang.json', '/robots.txt', '/invites', '/app/upload.js', '/assets/x/a-1.css']) {
+  for (const p of [
+    '/', '/admin', '/admin/data.json', '/config.json', '/lang.json', '/robots.txt', '/invites',
+    '/app/upload.js', '/app/~a1b2c3d4e5f6/upload.js', '/assets/x/a-1.css', '/assets/~a1b2c3d4e5f6/98/styles.css',
+  ]) {
     assert.strictEqual(safeUrl(p, root), p);
     assert.strictEqual(safeUrl(`${ p }?invite=SECRET`, root), p);
   }
   assert.strictEqual(safeUrl('/share/upload/?invite=SECRET', nested), '/share/upload/');
   assert.strictEqual(safeUrl('/share/admin', nested), '/share/admin');
+  assert.strictEqual(safeUrl('/share/app/~a1b2c3d4e5f6/download.js', nested), '/share/app/~a1b2c3d4e5f6/download.js');
 });
 
 test('ids and tokens become the refs of the event log', () => {
