@@ -2,8 +2,9 @@ name: wizard image
 
 # Builds and deploys ghcr.io/<owner>/wizard-psitransfer:wizard for the "wizard" home server:
 # upstream psi-4ward/psitransfer master merged into this branch (Win98 theme).
-# Runs weekly so upstream fixes arrive without a manual merge. A merge conflict
-# fails the run; resolve it locally with `git merge upstream/master` and push.
+# Runs weekly so upstream fixes arrive without a manual merge. If a merge conflict
+# or test fails, the running version stays and a Telegram message is sent; resolve
+# conflicts locally with `git merge upstream/master` and push.
 # Only runs on the main branch push the merge, publish and deploy. A manual run on
 # another branch tests and builds that branch merged with upstream, and stops there.
 
@@ -111,6 +112,18 @@ jobs:
             org.opencontainers.image.description=PsiTransfer (upstream ${{ env.UPSTREAM_REF }}) with a Win98 theme
             org.opencontainers.image.licenses=BSD-2-Clause
           cache-from: type=gha
+
+  build-failed:
+    name: Report a failed build
+    needs: image
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, wizard]
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          /usr/local/bin/homeserver-notify "PsiTransfer update FAILED to build" \
+            "The running version is unchanged. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
   deploy:
     name: Deploy to wizard
