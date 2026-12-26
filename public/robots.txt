@@ -1,2 +1,4 @@
+# Pages carry noindex, which a crawler only sees if it may fetch them.
+# Fetching a file can use up a one-time download, so files stay off limits.
 User-agent: *
-Disallow: /
+Disallow: /files/
