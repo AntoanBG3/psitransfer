@@ -33,6 +33,7 @@ jobs:
     outputs:
       image: ${{ steps.meta.outputs.image }}
       tag: ${{ steps.meta.outputs.tag }}
+      upstream: ${{ steps.merge.outputs.upstream }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -119,11 +120,14 @@ jobs:
     if: failure() && github.ref == 'refs/heads/main'
     runs-on: [self-hosted, wizard]
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
-      - run: |
-          /usr/local/bin/homeserver-notify "PsiTransfer update FAILED to build" \
-            "The running version is unchanged. ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_AT: psi-4ward/psitransfer@${{ needs.image.outputs.upstream }}
+        run: |
+          "$HOME/bin/deploy-notify" build-failed PsiTransfer --upstream "$UPSTREAM_AT"
 
   deploy:
     name: Deploy to wizard
@@ -147,13 +151,29 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE: ${{ needs.image.outputs.image }}
           TAG: ${{ needs.image.outputs.tag }}
+          UPSTREAM_AT: psi-4ward/psitransfer@${{ needs.image.outputs.upstream }}
         run: |
           set -euo pipefail
 
           STACK_DIR="$HOME/docker/psitransfer"
           export DOCKER_CONFIG="$RUNNER_TEMP/docker-config"
           mkdir -p "$DOCKER_CONFIG"
-          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          # wizard's own script writes the Telegram message, the same for every app there, and lists what changed.
+          tell() {
+            local event=$1
+            shift
+            [ ! -x "$HOME/bin/deploy-notify" ] || GH_TOKEN=$GHCR_TOKEN "$HOME/bin/deploy-notify" "$event" PsiTransfer "$TAG" \
+              --site transfer.peychev.uk --commit "$GITHUB_SHA" --upstream "$UPSTREAM_AT" "$@" || true
+          }
+          outcome="It stopped before the running version was touched."
+          finish() {
+            status=$?
+            trap - EXIT
+            [ "$status" -eq 0 ] || tell failed --outcome "$outcome"
+            rm -rf "$DOCKER_CONFIG"
+            exit "$status"
+          }
+          trap finish EXIT
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
           docker pull "${IMAGE}:${TAG}"
@@ -161,6 +181,7 @@ jobs:
           PREV_IMAGE=$(docker inspect -f '{{.Image}}' psitransfer 2>/dev/null || true)
           [ -n "$PREV_IMAGE" ] && docker tag "$PREV_IMAGE" "rollback/psitransfer:pre-${TAG}" || true
 
+          outcome="The new version didn't start. PsiTransfer may be down."
           docker tag "${IMAGE}:${TAG}" "${IMAGE}:wizard"
           (cd "$STACK_DIR" && docker compose up -d --no-build psitransfer)
 
@@ -175,18 +196,17 @@ jobs:
 
           if [ "$healthy" != "true" ]; then
             echo "Health check failed for psitransfer; rolling back!" >&2
-            if [ -n "$PREV_IMAGE" ]; then
-              docker tag "$PREV_IMAGE" "${IMAGE}:wizard"
-              (cd "$STACK_DIR" && docker compose up -d --no-build psitransfer) || true
-            fi
-            if [ -x /usr/local/bin/homeserver-notify ]; then
-              /usr/local/bin/homeserver-notify "PsiTransfer deploy FAILED ($TAG)" "Health check failed; rolled back to previous image." || true
+            if [ -z "$PREV_IMAGE" ]; then
+              outcome="It never became healthy, and there was no previous image to go back to. PsiTransfer may be down."
+            elif docker tag "$PREV_IMAGE" "${IMAGE}:wizard" &&
+              (cd "$STACK_DIR" && docker compose up -d --no-build psitransfer); then
+              outcome="It never became healthy. The previous version was started again."
+            else
+              outcome="It never became healthy, and the rollback FAILED too. PsiTransfer may be down."
             fi
             exit 1
           fi
 
           echo "transfer.peychev.uk is live on ${TAG}"
-          if [ -x /usr/local/bin/homeserver-notify ]; then
-            /usr/local/bin/homeserver-notify "PsiTransfer deployed ($TAG)" "transfer.peychev.uk is live on ${TAG}." || true
-          fi
+          tell deployed
           docker image prune -f --filter "until=168h" > /dev/null 2>&1 || true
